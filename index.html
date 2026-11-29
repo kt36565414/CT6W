@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="theme-color" content="#111214">
+<title>CT6W 리모컨</title>
+<style>
+/*
+VOICE: 공구 같은 리모컨. 군더더기 없이 크고 확실한 버튼.
+IDEA: 시계 본체 앞면 — 검은 LED 창에 붉은 7세그먼트, 그 아래 리모컨 버튼판.
+PICTURE: 본체와 똑같이 켜지는 4자리 세그먼트 창이 화면 위쪽을 차지.
+COLOUR and TYPE: 무광 검정 본체, LED 빨강 #ff2a1a, 시작 버튼만 초록. Pretendard 계열 시스템 글꼴.
+LAYOUT: 한 손 세로 화면. 위 = 표시창, 가운데 = 시작/리셋, 아래 = 모드·설정·숫자·기타.
+*/
+:root{--body:#17181b;--panel:#202226;--key:#2c2f35;--key2:#363a41;--ink:#eef0f3;--dim:#8b9099;--led:#ff2a1a;--ledoff:#241010;--go:#1fae5b;--warn:#e0a019}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--body);color:var(--ink);font:16px/1.45 "Pretendard","Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",system-ui,sans-serif}
+body{max-width:520px;margin:0 auto;padding:12px 12px 32px;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+.top{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.top h1{font-size:18px;margin:0;flex:1}
+.dot{width:10px;height:10px;border-radius:50%;background:#555;flex:none}
+.dot.on{background:var(--go);box-shadow:0 0 8px var(--go)}
+.dot.wait{background:var(--warn)}
+#st{font-size:14px;color:var(--dim)}
+button{font:inherit;color:var(--ink);background:var(--key);border:0;border-radius:12px;min-height:48px;padding:6px 4px;cursor:pointer;box-shadow:0 2px 0 #0008,inset 0 1px 0 #ffffff12}
+button:active{transform:translateY(1px);background:var(--key2);box-shadow:none}
+button:focus-visible{outline:2px solid #6aa8ff;outline-offset:2px}
+button:disabled{opacity:.35}
+#conn{background:#2b5cff;padding:0 16px;font-weight:600}
+#conn.off{background:var(--key)}
+.face{background:#060606;border-radius:18px;padding:18px 14px 12px;box-shadow:inset 0 0 0 2px #000,inset 0 6px 18px #000,0 1px 0 #ffffff14;position:relative}
+.face.stale svg{opacity:.35}
+#disp{display:block;width:100%;height:auto}
+.seg{fill:var(--ledoff)}
+.seg.on{fill:var(--led);filter:drop-shadow(0 0 3px #ff2a1a99)}
+.leds{display:flex;justify-content:center;gap:16px;margin-top:8px;font-size:12px;color:#6b6f77}
+.leds span{display:flex;align-items:center;gap:5px}
+.leds i{width:9px;height:9px;border-radius:50%;background:var(--ledoff)}
+.leds i.on{background:var(--led);box-shadow:0 0 6px var(--led)}
+#msg{position:absolute;inset:0;display:none;align-items:center;justify-content:center;text-align:center;color:var(--dim);font-size:15px;padding:16px}
+.face.stale #msg{display:flex}
+.main{display:grid;grid-template-columns:1.4fr 1fr;gap:10px;margin:14px 0}
+.main button{min-height:76px;font-size:22px;font-weight:700}
+#bOK{background:var(--go)}
+#bRST{background:#b8322a}
+h2{font-size:14px;color:var(--dim);font-weight:600;margin:16px 2px 8px}
+.g5{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.g4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.mode{font-weight:700;font-size:17px}
+.wide{grid-column:span 2}
+.set{display:grid;grid-template-columns:1fr 1.6fr 1fr;gap:10px;align-items:center}
+.pad{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.pad button{font-size:20px}
+.side{display:grid;gap:8px}
+details{background:var(--panel);border-radius:14px;margin-top:12px;padding:0 10px}
+summary{padding:14px 4px;font-weight:600;cursor:pointer;list-style:none}
+summary::after{content:"＋";float:right;color:var(--dim)}
+details[open] summary::after{content:"－"}
+details>div{padding-bottom:12px}
+#bPWR.arm{background:#b8322a}
+.note{font-size:13px;color:var(--dim);margin:14px 2px 0}
+#help{display:none;background:#3a2a10;color:#ffd99a;border-radius:12px;padding:12px;font-size:14px;margin-bottom:10px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div id="help"></div>
+
+<div class="top">
+  <span class="dot" id="dot"></span>
+  <div style="flex:1"><h1>CT6W 리모컨</h1><div id="st">연결 안 됨</div></div>
+  <button id="conn">연결</button>
+</div>
+
+<div class="face stale" id="face">
+  <svg id="disp" viewBox="0 0 300 112" aria-label="시계 화면"></svg>
+  <div class="leds" id="leds"></div>
+  <div id="msg">위쪽 <b>&nbsp;연결&nbsp;</b> 을 누르고 CT6W-xxxx 를 고르세요</div>
+</div>
+
+<div class="main">
+  <button id="bOK" data-k="10">시작 / 정지</button>
+  <button id="bRST" data-k="01">리셋</button>
+</div>
+
+<h2>모드</h2>
+<div class="g5">
+  <button class="mode" data-k="41">F1</button><button class="mode" data-k="42">F2</button><button class="mode" data-k="47">F3</button><button class="mode" data-k="5B">F4</button><button class="mode" data-k="54">F5</button>
+  <button class="mode" data-k="55">F6</button><button class="mode" data-k="56">F7</button><button class="mode" data-k="57">F8</button><button class="mode" data-k="50">F9</button><button class="mode" data-k="51">F10</button>
+  <button class="mode" data-k="52">F11</button><button class="mode" data-k="53">F12</button><button class="mode" data-k="0D">F0</button><button class="mode wide" data-k="43">시계</button>
+</div>
+
+<h2>설정</h2>
+<div class="set">
+  <div class="side"><button data-k="16">SET</button><button data-k="44">SHIFT</button></div>
+  <div class="pad">
+    <span></span><button data-k="13" aria-label="위">▲</button><span></span>
+    <button data-k="11" aria-label="왼쪽">◀</button><button data-k="10">OK</button><button data-k="12" aria-label="오른쪽">▶</button>
+    <span></span><button data-k="14" aria-label="아래">▼</button><span></span>
+  </div>
+  <div class="side"><button data-k="15">EXIT</button><button data-k="4A">＋</button><button data-k="4B">－</button></div>
+</div>
+
+<details>
+  <summary>숫자 입력</summary>
+  <div class="g5">
+    <button data-k="02">1</button><button data-k="03">2</button><button data-k="04">3</button><button data-k="05">4</button><button data-k="06">5</button>
+    <button data-k="07">6</button><button data-k="08">7</button><button data-k="09">8</button><button data-k="0A">9</button><button data-k="0B">0</button>
+  </div>
+</details>
+
+<details>
+  <summary>기타 기능</summary>
+  <div class="g4">
+    <button data-k="40">LAP</button><button data-k="4E">LAP1</button><button data-k="4F">LAP2</button><button data-k="0F">RECA</button>
+    <button data-k="48">SU</button><button data-k="49">SD</button><button data-k="0C">MUTE</button><button data-k="4C">AL</button>
+  </div>
+  <div class="g3" style="margin-top:8px">
+    <button id="bTime" class="wide">휴대폰 시각으로 시계 맞추기</button>
+    <button id="bPWR">전원</button>
+  </div>
+</details>
+
+<p class="note">버튼은 IR 리모컨과 같은 동작을 합니다. 화면은 시계 본체에서 받은 그대로 표시됩니다.</p>
+
+<script>
+{
+const NUS='6e400001-b5a3-f393-e0a9-e50e24dcca9e',RX='6e400002-b5a3-f393-e0a9-e50e24dcca9e',TX='6e400003-b5a3-f393-e0a9-e50e24dcca9e';
+const $=id=>document.getElementById(id);
+let dev=null,rxc=null,lastRx=0,want=false,buf=[],lastFrame=null,wake=null;
+
+/* ---------- 7세그먼트 그리기 ---------- */
+/* CT6W 비트: bit5=a bit6=b bit0=c bit1=d bit2=e bit4=f bit3=g */
+const H=(y)=>`M10,${y}L15,${y-5}L45,${y-5}L50,${y}L45,${y+5}L15,${y+5}Z`;
+const V=(x,y1,y2)=>`M${x},${y1}L${x+5},${y1+5}L${x+5},${y2-5}L${x},${y2}L${x-5},${y2-5}L${x-5},${y1+5}Z`;
+const SEG=[[5,H(6)],[6,V(54,7,49)],[0,V(54,51,93)],[1,H(94)],[2,V(6,51,93)],[4,V(6,7,49)],[3,H(50)]];
+const XS=[8,72,170,234];                 /* 왼쪽부터 자리 위치 */
+{
+  let s='';
+  XS.forEach((x,d)=>{s+=`<g transform="translate(${x},8) skewX(-6)">`+SEG.map(([b,p])=>`<path class="seg" id="s${d}_${b}" d="${p}"/>`).join('')+'</g>';});
+  s+='<circle class="seg on" cx="150" cy="40" r="6"/><circle class="seg on" cx="146" cy="76" r="6"/>';
+  $('disp').innerHTML=s;
+}
+/* 표시등: 바이트 번호와 이름 */
+const LEDS=[[1,'LD1'],[3,'LD2'],[5,'LD4'],[0,'LD5'],[4,'LD6']];
+$('leds').innerHTML=LEDS.map(([i,n])=>`<span><i id="L${i}"></i>${n}</span>`).join('');
+
+function draw(b){
+  const order=[b[1],b[0],b[3],b[2]];     /* 화면 왼쪽부터: b1 b0 : b3 b2 */
+  order.forEach((v,d)=>SEG.forEach(([bit])=>$(`s${d}_${bit}`).classList.toggle('on',!!(v>>bit&1))));
+  LEDS.forEach(([i])=>$('L'+i).classList.toggle('on',!!(b[i]&0x80)));
+}
+
+/* ---------- 받은 데이터 해석: AA 0D 06 seq b0..b5 sum ---------- */
+function parse(){
+  for(;;){
+    while(buf.length&&buf[0]!==0xAA)buf.shift();
+    if(buf.length<3)return;
+    if(buf[1]!==0x0D||buf[2]<1||buf[2]>12){buf.shift();continue;}
+    const need=buf[2]+5;
+    if(buf.length<need)return;
+    let sum=0;for(let i=1;i<need-1;i++)sum=(sum+buf[i])&255;
+    if(sum===buf[need-1]){lastFrame=buf.slice(4,need-1);draw(lastFrame);lastRx=Date.now();buf=buf.slice(need);}
+    else buf.shift();
+  }
+}
+function onData(e){
+  const v=new Uint8Array(e.target.value.buffer,e.target.value.byteOffset,e.target.value.byteLength);
+  for(const c of v)buf.push(c);
+  if(buf.length>256)buf=buf.slice(-64);
+  parse();
+}
+
+/* ---------- 보내기 ---------- */
+async function sendBytes(arr){
+  if(!rxc)return false;
+  const d=new Uint8Array(arr);
+  try{
+    if(rxc.writeValueWithoutResponse)await rxc.writeValueWithoutResponse(d);
+    else await rxc.writeValue(d);
+    return true;
+  }catch(err){status('보내기 실패 - 다시 눌러 주세요','wait');return false;}
+}
+const key=k=>sendBytes([0xAA,0x0C,k,(0x0C+k)&255]);
+
+document.querySelectorAll('button[data-k]').forEach(b=>{
+  b.addEventListener('click',()=>{
+    if(navigator.vibrate)navigator.vibrate(15);
+    key(parseInt(b.dataset.k,16));
+  });
+});
+
+/* 전원: 2초 안에 두 번 눌러야 동작 */
+let pwrT=null;
+$('bPWR').addEventListener('click',e=>{
+  const b=e.currentTarget;
+  if(!b.classList.contains('arm')){b.classList.add('arm');b.textContent='한 번 더';pwrT=setTimeout(()=>{b.classList.remove('arm');b.textContent='전원';},2000);return;}
+  clearTimeout(pwrT);b.classList.remove('arm');b.textContent='전원';key(0x00);
+});
+
+/* 시각 맞추기: AA 09 20 년 월 일 요일 시 분 초 합계 */
+$('bTime').addEventListener('click',async()=>{
+  const t=new Date(),p=[0xAA,0x09,0x20,t.getFullYear()%100,t.getMonth()+1,t.getDate(),t.getDay(),t.getHours(),t.getMinutes(),t.getSeconds()];
+  let s=0;for(let i=1;i<=9;i++)s=(s+p[i])&255;p.push(s);
+  if(await sendBytes(p))status(`시각 보냄 ${String(t.getHours()).padStart(2,'0')}:${String(t.getMinutes()).padStart(2,'0')}:${String(t.getSeconds()).padStart(2,'0')}`,'on');
+});
+
+/* ---------- 연결 ---------- */
+function status(t,c){$('st').textContent=t;$('dot').className='dot'+(c?' '+c:'');}
+function setBtns(on){document.querySelectorAll('button[data-k],#bTime,#bPWR').forEach(b=>b.disabled=!on);}
+
+async function link(){
+  status('연결 중…','wait');
+  const srv=await dev.gatt.connect();
+  const svc=await srv.getPrimaryService(NUS);
+  rxc=await svc.getCharacteristic(RX);
+  const txc=await svc.getCharacteristic(TX);
+  txc.addEventListener('characteristicvaluechanged',onData);
+  await txc.startNotifications();
+  status('연결됨 · '+(dev.name||'CT6W'),'on');
+  setBtns(true);$('conn').textContent='끊기';$('conn').classList.add('off');
+  key(0xFE);                               /* 핑: 시계가 지금 화면을 바로 보냄 */
+  try{if(navigator.wakeLock)wake=await navigator.wakeLock.request('screen');}catch(e){}
+}
+async function lost(){
+  rxc=null;setBtns(false);
+  if(!want){status('연결 안 됨');return;}
+  for(let i=1;i<=20&&want;i++){            /* 자동 다시 연결 */
+    status(`다시 연결 중… (${i})`,'wait');
+    try{await link();return;}catch(e){await new Promise(r=>setTimeout(r,1500));}
+  }
+  want=false;status('연결 끊김 - 연결을 다시 누르세요');$('conn').textContent='연결';$('conn').classList.remove('off');
+}
+$('conn').addEventListener('click',async()=>{
+  if(dev&&dev.gatt.connected){want=false;dev.gatt.disconnect();$('conn').textContent='연결';$('conn').classList.remove('off');return;}
+  try{
+    if(!dev){
+      dev=await navigator.bluetooth.requestDevice({filters:[{namePrefix:'CT6W'}],optionalServices:[NUS]});
+      dev.addEventListener('gattserverdisconnected',lost);
+    }
+    want=true;await link();
+  }catch(e){status(e.name==='NotFoundError'?'선택 취소됨':'연결 실패: '+e.message);}
+});
+
+/* 핑 4초마다 (LD6 유지), 2.5초 넘게 화면이 안 오면 흐리게 */
+setInterval(()=>{if(rxc)key(0xFE);},4000);
+setInterval(()=>{
+  const stale=!rxc||Date.now()-lastRx>2500;
+  $('face').classList.toggle('stale',stale);
+  if(rxc&&stale)$('msg').textContent='시계에서 화면 신호가 오지 않습니다 (어댑터 전원 확인)';
+},500);
+document.addEventListener('visibilitychange',async()=>{
+  if(document.visibilityState==='visible'&&rxc&&navigator.wakeLock){try{wake=await navigator.wakeLock.request('screen');}catch(e){}}
+});
+
+/* ---------- 시작 ---------- */
+draw([0,0,0,0,0,0]);setBtns(false);
+if(!navigator.bluetooth){
+  const ua=navigator.userAgent;
+  $('help').style.display='block';
+  $('help').innerHTML=/KAKAOTALK/i.test(ua)?'카카오톡 안에서는 블루투스를 쓸 수 없습니다. 오른쪽 위 ⋮ → <b>다른 브라우저로 열기 → Chrome</b> 을 눌러 주세요.'
+    :/iPhone|iPad/.test(ua)?'아이폰 Safari 는 웹 블루투스를 지원하지 않습니다. 앱스토어의 <b>Bluefy</b> 브라우저로 이 주소를 열어 주세요.'
+    :'이 브라우저는 블루투스를 지원하지 않습니다. 안드로이드 <b>Chrome</b> 으로 열어 주세요. (주소가 https:// 로 시작해야 합니다)';
+  $('conn').disabled=true;
+}
+}
+</script>
+</body>
+</html>
