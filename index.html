@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <meta name="theme-color" content="#111214">
 <title>CT6W 리모컨</title>
-<!-- A4 2026-11-29: 블루투스 표시 파랑 (꺼짐 어둡게, 켜짐 밝게) -->
+<!-- A5 2026-11-29: 모드 버튼 색, MUTE/AL 설정 자리로, SU SD + - / LAP 줄 교체, OK 둥글고 크게 -->
 <style>
 /*
 VOICE: 공구 같은 리모컨. 군더더기 없이 크고 확실한 버튼.
@@ -52,6 +52,14 @@ h2{font-size:14px;color:var(--dim);font-weight:600;margin:16px 2px 8px}
 .g4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 .g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .mode{font-weight:700;font-size:17px}
+/* 모드 색: F1 빨강, F2 파랑, F3·F11 노랑, F4·F10·F12 흰색, F5~F9 초록(프리셋 저장) */
+.c-r{background:#c8342b}.c-r:active{background:#a92a22}
+.c-b{background:#2563eb}.c-b:active{background:#1d4fc0}
+.c-y{background:#f0c020;color:#1a1a1a}.c-y:active{background:#cfa416}
+.c-w{background:#eceef1;color:#1a1a1a}.c-w:active{background:#cfd2d7}
+.c-g{background:#1f9d55}.c-g:active{background:#18834a}
+/* 가운데 OK: 둥근 버튼, 기존 약 48px 보다 지름 3mm(약 11px) 크게 */
+#bPadOK{width:59px;height:59px;min-height:59px;border-radius:50%;padding:0;justify-self:center;align-self:center;font-weight:700}
 .wide{grid-column:span 2}
 .set{display:grid;grid-template-columns:1fr 1.6fr 1fr;gap:10px;align-items:center}
 .pad{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
@@ -90,9 +98,9 @@ details>div{padding-bottom:12px}
 
 <h2>모드</h2>
 <div class="g5">
-  <button class="mode" data-k="41">F1</button><button class="mode" data-k="42">F2</button><button class="mode" data-k="47">F3</button><button class="mode" data-k="5B">F4</button><button class="mode" data-k="54">F5</button>
-  <button class="mode" data-k="55">F6</button><button class="mode" data-k="56">F7</button><button class="mode" data-k="57">F8</button><button class="mode" data-k="50">F9</button><button class="mode" data-k="51">F10</button>
-  <button class="mode" data-k="52">F11</button><button class="mode" data-k="53">F12</button><button class="mode" data-k="0D">F0</button><button class="mode wide" data-k="43">시계</button>
+  <button class="mode c-r" data-k="41">F1</button><button class="mode c-b" data-k="42">F2</button><button class="mode c-y" data-k="47">F3</button><button class="mode c-w" data-k="5B">F4</button><button class="mode c-g" data-k="54">F5</button>
+  <button class="mode c-g" data-k="55">F6</button><button class="mode c-g" data-k="56">F7</button><button class="mode c-g" data-k="57">F8</button><button class="mode c-g" data-k="50">F9</button><button class="mode c-w" data-k="51">F10</button>
+  <button class="mode c-y" data-k="52">F11</button><button class="mode c-w" data-k="53">F12</button><button class="mode" data-k="0D">F0</button><button class="mode wide" data-k="43">시계</button>
 </div>
 
 <h2>설정</h2>
@@ -100,10 +108,10 @@ details>div{padding-bottom:12px}
   <div class="side"><button data-k="16">SET</button><button data-k="44">SHIFT</button></div>
   <div class="pad">
     <span></span><button data-k="13" aria-label="위">▲</button><span></span>
-    <button data-k="11" aria-label="왼쪽">◀</button><button data-k="10">OK</button><button data-k="12" aria-label="오른쪽">▶</button>
+    <button data-k="11" aria-label="왼쪽">◀</button><button id="bPadOK" data-k="10">OK</button><button data-k="12" aria-label="오른쪽">▶</button>
     <span></span><button data-k="14" aria-label="아래">▼</button><span></span>
   </div>
-  <div class="side"><button data-k="15">EXIT</button><button data-k="4A">＋</button><button data-k="4B">－</button></div>
+  <div class="side"><button data-k="15">EXIT</button><button data-k="0C">MUTE</button><button data-k="4C">AL</button></div>
 </div>
 
 <details>
@@ -117,8 +125,8 @@ details>div{padding-bottom:12px}
 <details>
   <summary>기타 기능</summary>
   <div class="g4">
+    <button data-k="48">SU</button><button data-k="49">SD</button><button data-k="4A">＋</button><button data-k="4B">－</button>
     <button data-k="40">LAP</button><button data-k="4E">LAP1</button><button data-k="4F">LAP2</button><button data-k="0F">RECA</button>
-    <button data-k="48">SU</button><button data-k="49">SD</button><button data-k="0C">MUTE</button><button data-k="4C">AL</button>
   </div>
   <div class="g3" style="margin-top:8px">
     <button id="bTime" class="wide">휴대폰 시각으로 시계 맞추기</button>
@@ -126,7 +134,7 @@ details>div{padding-bottom:12px}
   </div>
 </details>
 
-<p class="note">버튼은 IR 리모컨과 같은 동작을 합니다. 화면은 시계 본체에서 받은 그대로 표시됩니다. (앱 A4)</p>
+<p class="note">버튼은 IR 리모컨과 같은 동작을 합니다. 화면은 시계 본체에서 받은 그대로 표시됩니다. (앱 A5)</p>
 
 <script>
 {
