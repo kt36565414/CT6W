@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <meta name="theme-color" content="#111214">
 <title>CT6W 리모컨</title>
+<!-- A2 2026-11-29: 다시 연결 개선 -->
 <style>
 /*
 VOICE: 공구 같은 리모컨. 군더더기 없이 크고 확실한 버튼.
@@ -123,7 +124,7 @@ details>div{padding-bottom:12px}
   </div>
 </details>
 
-<p class="note">버튼은 IR 리모컨과 같은 동작을 합니다. 화면은 시계 본체에서 받은 그대로 표시됩니다.</p>
+<p class="note">버튼은 IR 리모컨과 같은 동작을 합니다. 화면은 시계 본체에서 받은 그대로 표시됩니다. (앱 A2)</p>
 
 <script>
 {
@@ -224,25 +225,58 @@ async function link(){
   key(0xFE);                               /* 핑: 시계가 지금 화면을 바로 보냄 */
   try{if(navigator.wakeLock)wake=await navigator.wakeLock.request('screen');}catch(e){}
 }
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+function btnIdle(){$('conn').textContent='연결';$('conn').classList.remove('off');}
+let looping=false;
 async function lost(){
   rxc=null;setBtns(false);
-  if(!want){status('연결 안 됨');return;}
-  for(let i=1;i<=20&&want;i++){            /* 자동 다시 연결 */
-    status(`다시 연결 중… (${i})`,'wait');
-    try{await link();return;}catch(e){await new Promise(r=>setTimeout(r,1500));}
-  }
-  want=false;status('연결 끊김 - 연결을 다시 누르세요');$('conn').textContent='연결';$('conn').classList.remove('off');
+  if(!want){status('연결 안 됨');btnIdle();return;}
+  reconnect();
 }
-$('conn').addEventListener('click',async()=>{
-  if(dev&&dev.gatt.connected){want=false;dev.gatt.disconnect();$('conn').textContent='연결';$('conn').classList.remove('off');return;}
-  try{
-    if(!dev){
-      dev=await navigator.bluetooth.requestDevice({filters:[{namePrefix:'CT6W'}],optionalServices:[NUS]});
-      dev.addEventListener('gattserverdisconnected',lost);
+/* 자동 다시 연결: 화면이 보일 때만 시도, 10번 실패하면 멈춤 */
+async function reconnect(){
+  if(looping)return;looping=true;
+  let i=0;
+  while(want&&dev&&!dev.gatt.connected){
+    if(document.visibilityState==='visible'){
+      i++;status(`다시 연결 중… (${i})`,'wait');
+      try{await link();break;}catch(e){}
+      if(i>=10){want=false;status('연결 안 됨 - 연결을 눌러 CT6W 를 다시 고르세요');btnIdle();break;}
     }
+    await sleep(1500);
+  }
+  looping=false;
+}
+/* 연결 버튼: 연결돼 있으면 끊기, 아니면 항상 기기 목록을 새로 띄움 */
+$('conn').addEventListener('click',async()=>{
+  if(dev&&dev.gatt.connected){want=false;dev.gatt.disconnect();btnIdle();status('연결 안 됨');return;}
+  want=false;
+  try{
+    const d=await navigator.bluetooth.requestDevice({filters:[{namePrefix:'CT6W'}],optionalServices:[NUS]});
+    if(d!==dev){d.addEventListener('gattserverdisconnected',lost);dev=d;}
     want=true;await link();
-  }catch(e){status(e.name==='NotFoundError'?'선택 취소됨':'연결 실패: '+e.message);}
+  }catch(e){
+    want=false;btnIdle();
+    status(e.name==='NotFoundError'?'선택 취소됨':'연결 실패 - 시계 전원과 ESP32 를 확인하고 다시 누르세요');
+  }
 });
+/* 다시 화면으로 돌아오면: 끊겨 있으면 다시 연결, 화면 꺼짐 방지 다시 요청 */
+document.addEventListener('visibilitychange',async()=>{
+  if(document.visibilityState!=='visible')return;
+  if(want&&dev&&!dev.gatt.connected)reconnect();
+  if(rxc&&navigator.wakeLock){try{wake=await navigator.wakeLock.request('screen');}catch(e){}}
+});
+/* 홈 화면 아이콘으로 다시 열었을 때: 전에 허락한 CT6W 가 있으면 자동 연결 (지원하는 크롬만) */
+async function autoStart(){
+  if(!navigator.bluetooth||!navigator.bluetooth.getDevices)return;
+  try{
+    const d=(await navigator.bluetooth.getDevices()).find(x=>(x.name||'').startsWith('CT6W'));
+    if(!d)return;
+    dev=d;dev.addEventListener('gattserverdisconnected',lost);
+    want=true;status('자동 연결 중…','wait');
+    try{await link();}catch(e){want=false;status('연결을 눌러 주세요');btnIdle();}
+  }catch(e){}
+}
 
 /* 핑 4초마다 (LD6 유지), 2.5초 넘게 화면이 안 오면 흐리게 */
 setInterval(()=>{if(rxc)key(0xFE);},4000);
@@ -251,12 +285,11 @@ setInterval(()=>{
   $('face').classList.toggle('stale',stale);
   if(rxc&&stale)$('msg').textContent='시계에서 화면 신호가 오지 않습니다 (어댑터 전원 확인)';
 },500);
-document.addEventListener('visibilitychange',async()=>{
-  if(document.visibilityState==='visible'&&rxc&&navigator.wakeLock){try{wake=await navigator.wakeLock.request('screen');}catch(e){}}
-});
+
 
 /* ---------- 시작 ---------- */
 draw([0,0,0,0,0,0]);setBtns(false);
+autoStart();
 if(!navigator.bluetooth){
   const ua=navigator.userAgent;
   $('help').style.display='block';
