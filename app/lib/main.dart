@@ -1,4 +1,4 @@
-// CT6W 리모컨 Flutter 앱 F1 (2026-11-29) - 웹 앱 A5 와 같은 화면/동작
+// CT6W 리모컨 Flutter 앱 F2 (2026-11-29, F1 빌드 오류 수정) - 웹 앱 A5 와 같은 화면/동작
 //
 // 휴대폰 <-(BLE, Nordic UART)-> ESP32-C3 (B4) <-(UART 9600)-> CT6W (R10)
 //   보내기 : AA 0C [IR 리모컨 코드] [0C+코드]      핑 = AA 0C FE 0A
@@ -22,7 +22,7 @@ const kNus = '6e400001-b5a3-f393-e0a9-e50e24dcca9e';
 const kRx = '6e400002-b5a3-f393-e0a9-e50e24dcca9e'; // 휴대폰 -> 시계 (쓰기)
 const kTx = '6e400003-b5a3-f393-e0a9-e50e24dcca9e'; // 시계 -> 휴대폰 (알림)
 const kNamePrefix = 'CT6W';
-const kAppVersion = 'F1';
+const kAppVersion = 'F2';
 
 // 색
 const cBody = Color(0xFF17181B);
@@ -257,8 +257,9 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
     });
     await d.connect();
     await d.discoverServices();
-    final rx = await d.getCharacteristic(kNus, kRx);
-    final tx = await d.getCharacteristic(kNus, kTx);
+    final svc = await d.getService(kNus);
+    final rx = await svc.getCharacteristic(kRx);
+    final tx = await svc.getCharacteristic(kTx);
     await _valSub?.cancel();
     _valSub = tx.onValueReceived.listen(_onData);
     await tx.notifications.subscribe();
