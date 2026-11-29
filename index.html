@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <meta name="theme-color" content="#111214">
 <title>CT6W 리모컨</title>
-<!-- A2 2026-11-29: 다시 연결 개선 -->
+<!-- A4 2026-11-29: 블루투스 표시 파랑 (꺼짐 어둡게, 켜짐 밝게) -->
 <style>
 /*
 VOICE: 공구 같은 리모컨. 군더더기 없이 크고 확실한 버튼.
@@ -35,10 +35,12 @@ button:disabled{opacity:.35}
 #disp{display:block;width:100%;height:auto}
 .seg{fill:var(--ledoff)}
 .seg.on{fill:var(--led);filter:drop-shadow(0 0 3px #ff2a1a99)}
-.leds{display:flex;justify-content:center;gap:16px;margin-top:8px;font-size:12px;color:#6b6f77}
+.leds{display:flex;justify-content:center;align-items:center;gap:22px;min-height:22px;margin-top:8px;font-size:12px;color:#6b6f77}
 .leds span{display:flex;align-items:center;gap:5px}
 .leds i{width:9px;height:9px;border-radius:50%;background:var(--ledoff)}
 .leds i.on{background:var(--led);box-shadow:0 0 6px var(--led)}
+.leds .bt{width:13px;height:20px;color:#0f1d3a}
+.leds .bt.on{color:#3b8cff;filter:drop-shadow(0 0 4px #3b8cff)}
 #msg{position:absolute;inset:0;display:none;align-items:center;justify-content:center;text-align:center;color:var(--dim);font-size:15px;padding:16px}
 .face.stale #msg{display:flex}
 .main{display:grid;grid-template-columns:1.4fr 1fr;gap:10px;margin:14px 0}
@@ -124,7 +126,7 @@ details>div{padding-bottom:12px}
   </div>
 </details>
 
-<p class="note">버튼은 IR 리모컨과 같은 동작을 합니다. 화면은 시계 본체에서 받은 그대로 표시됩니다. (앱 A2)</p>
+<p class="note">버튼은 IR 리모컨과 같은 동작을 합니다. 화면은 시계 본체에서 받은 그대로 표시됩니다. (앱 A4)</p>
 
 <script>
 {
@@ -141,17 +143,20 @@ const XS=[8,72,170,234];                 /* 왼쪽부터 자리 위치 */
 {
   let s='';
   XS.forEach((x,d)=>{s+=`<g transform="translate(${x},8) skewX(-6)">`+SEG.map(([b,p])=>`<path class="seg" id="s${d}_${b}" d="${p}"/>`).join('')+'</g>';});
-  s+='<circle class="seg on" cx="150" cy="40" r="6"/><circle class="seg on" cx="146" cy="76" r="6"/>';
+  s+='<circle class="seg" id="C0" cx="150" cy="40" r="6"/><circle class="seg" id="C3" cx="146" cy="76" r="6"/>';
   $('disp').innerHTML=s;
 }
-/* 표시등: 바이트 번호와 이름 */
-const LEDS=[[1,'LD1'],[3,'LD2'],[5,'LD4'],[0,'LD5'],[4,'LD6']];
-$('leds').innerHTML=LEDS.map(([i,n])=>`<span><i id="L${i}"></i>${n}</span>`).join('');
+/* 표시등: F3 = LD4 (b5), F4 = LD1 (b1), 블루투스 = LD6 (b4).  가운데 : 위 = LD5 (b0), 아래 = LD2 (b3) */
+const LEDS=[[5,'F3'],[1,'F4'],[4,'BT']];
+const BT='<svg class="bt" id="L4" viewBox="0 0 12 20" aria-label="블루투스"><path d="M1.5 6l8 8-4 4.5V1.5l4 4.5-8 8" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/></svg>';
+$('leds').innerHTML=LEDS.map(([i,n])=>n==='BT'?`<span>${BT}</span>`:`<span><i id="L${i}"></i>${n}</span>`).join('');
 
 function draw(b){
   const order=[b[1],b[0],b[3],b[2]];     /* 화면 왼쪽부터: b1 b0 : b3 b2 */
   order.forEach((v,d)=>SEG.forEach(([bit])=>$(`s${d}_${bit}`).classList.toggle('on',!!(v>>bit&1))));
   LEDS.forEach(([i])=>$('L'+i).classList.toggle('on',!!(b[i]&0x80)));
+  $('C0').classList.toggle('on',!!(b[0]&0x80));   /* : 위 점 = LD5 */
+  $('C3').classList.toggle('on',!!(b[3]&0x80));   /* : 아래 점 = LD2 */
 }
 
 /* ---------- 받은 데이터 해석: AA 0D 06 seq b0..b5 sum ---------- */
