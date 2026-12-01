@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <meta name="theme-color" content="#111214">
 <title>타이머 리모컨 (CT-4D / CT-6D)</title>
-<!-- A7 2026-12-01: 이름 정리 - 4자리 계열 CT-4D (CT4D-xxx), 6자리 계열 CT-6D (CT6D-xxx)
+<!-- A8 2026-12-01: 맨 아래 안내문에 공용 모델 표시 (CT-6D: CT15R · CT23C · CT5C · CT5GL · FPCT5R 공용)
+     A7 2026-12-01: 이름 정리 - 4자리 계열 CT-4D (CT4D-xxx), 6자리 계열 CT-6D (CT6D-xxx)
      이전 이름 CT6W-, CT15R- 모듈도 그대로 인식
      A6b 2026-12-01: 다시 연결 안 되는 문제 - 페이지를 닫거나 새로고침할 때 연결을 확실히 끊음,
      연결 버튼은 먼저 전에 연결했던 기기로 바로 접속 시도 (PC 가 연결을 잡고 있으면 목록에 안 나오므로)
@@ -140,7 +141,7 @@ details>div{padding-bottom:12px}
   </div>
 </details>
 
-<p class="note">버튼은 IR 리모컨과 같은 동작을 합니다. 화면은 시계 본체에서 받은 그대로 표시됩니다. (앱 A7)</p>
+<p class="note">버튼은 IR 리모컨과 같은 동작을 합니다. 화면은 시계 본체에서 받은 그대로 표시됩니다.<br><span id="models"></span>(앱 A8)</p>
 
 <script>
 {
@@ -163,7 +164,7 @@ const PROF={
       set:0x16,shift:0x44,up:0x13,left:0x11,right:0x12,down:0x14,exit:0x15,mute:0x0C,al:0x4C,
       n1:0x02,n2:0x03,n3:0x04,n4:0x05,n5:0x06,n6:0x07,n7:0x08,n8:0x09,n9:0x0A,n0:0x0B,
       su:0x48,sd:0x49,plus:0x4A,minus:0x4B,lap:0x40,lap1:0x4E,lap2:0x4F,reca:0x0F,pwr:0x00},time:true},
-  CT6D:{name:'CT6D',title:'6자리타이머(CT-6D)',w:440,xs:[8,72,166,230,324,388],order:[5,4,3,2,1,0],seg:[TT,UU,TT,UU,TT,UU],
+  CT6D:{name:'CT6D',title:'6자리타이머(CT-6D)',models:'CT15R · CT23C · CT5C · CT5GL · FPCT5R 공용 ',w:440,xs:[8,72,166,230,324,388],order:[5,4,3,2,1,0],seg:[TT,UU,TT,UU,TT,UU],
     colons:[[150,40,3,0x80],[146,76,3,0x80],[308,40,3,0x80],[304,76,3,0x80]],
     leds:[['PM',5,0x80],['F3',1,0x80],['F4',4,0x01],['MUTE',0,0x01],['RTIM',2,0x01],['BT',-1,0]],
     keys:{ok:0x02,rst:0x00,F1:0x47,F2:0x1A,F3:0x46,F4:0x16,F5:0x5A,F6:0x4B,F7:0x4C,F8:0x4E,F9:0x4F,F10:0x50,F11:0x51,F12:null,F0:0x0F,clk:0x0B,
@@ -190,6 +191,7 @@ function setProfile(p){
   document.querySelectorAll('button[data-id]').forEach(b=>b.classList.toggle('hide',p.keys[b.dataset.id]==null));
   $('bTime').classList.toggle('hide',!p.time);
   $('ttl').textContent=p.title;
+  $('models').textContent=p.models||'';
   document.title=p.title;
   try{localStorage.setItem('prof',p.name);}catch(e){}
   draw(lastFrame||[0,0,0,0,0,0]);
