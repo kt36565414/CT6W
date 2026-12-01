@@ -1,6 +1,12 @@
-// CT6W 리모컨 Flutter 앱 F2 (2026-11-29, F1 빌드 오류 수정) - 웹 앱 A5 와 같은 화면/동작
+// 타이머 리모컨 Flutter 앱 F3 (2026-12-01) - 웹 앱 A6b 와 같은 화면/동작
+//   F3: CT6W(4자리) / CT15R(6자리) 자동 구분. 기기 이름 CT15R-xxxx 면 6자리 화면과 CT15R 키 코드.
+//   F2: F1 빌드 오류 수정
 //
-// 휴대폰 <-(BLE, Nordic UART)-> ESP32-C3 (B4) <-(UART 9600)-> CT6W (R10)
+// 휴대폰 <-(BLE, Nordic UART)-> ESP32-C3 (B4/B5) <-(UART 9600)-> CT6W (R10) / CT15R (R32)
+// CT15R : 왼쪽부터 b5 b4 : b3 b2 : b1 b0 (시 분 초)
+//         T 자리(b5 b3 b1) c=0 d=1 e=2 b=3 a=4 f=5 g=6 / U 자리(b4 b2 b0) b=1 a=2 f=3 g=4 c=5 d=6 e=7
+//         b5.7=PM  b4.0=F4  b3.7=콜론  b2.0=RTIM  b1.7=F3(READY)  b0.0=MUTE
+// CT6W 설명 (아래 그대로):
 //   보내기 : AA 0C [IR 리모컨 코드] [0C+코드]      핑 = AA 0C FE 0A
 //            AA 09 20 년 월 일 요일 시 분 초 합계   (휴대폰 시각으로 맞추기)
 //   받기   : AA 0D 06 [순번] b0..b5 [합계]          LED 로 보낸 6바이트 그대로
@@ -21,8 +27,50 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 const kNus = '6e400001-b5a3-f393-e0a9-e50e24dcca9e';
 const kRx = '6e400002-b5a3-f393-e0a9-e50e24dcca9e'; // 휴대폰 -> 시계 (쓰기)
 const kTx = '6e400003-b5a3-f393-e0a9-e50e24dcca9e'; // 시계 -> 휴대폰 (알림)
-const kNamePrefix = 'CT6W';
-const kAppVersion = 'F2';
+const kPrefixes = ['CT6W', 'CT15R'];
+const kAppVersion = 'F3';
+
+// ---------------------------------------------------------------- 제품 프로필
+// seg: 자리마다 [a,b,c,d,e,f,g] 비트 번호.  keys: 버튼 -> IR 코드 (null = 버튼 숨김)
+const _c6 = [5, 6, 0, 1, 2, 4, 3];
+const _tt = [4, 3, 0, 1, 2, 5, 6];
+const _uu = [2, 1, 5, 6, 7, 3, 4];
+
+class Prof {
+  const Prof(this.name, this.w, this.xs, this.order, this.seg, this.colons, this.leds, this.keys, this.time);
+  final String name;
+  final double w;
+  final List<double> xs;
+  final List<int> order;
+  final List<List<int>> seg;
+  final List<(double, double, int, int)> colons; // x, y, 바이트, 마스크
+  final List<(String, int, int)> leds; // 이름, 바이트(-1 = 앱 연결 상태), 마스크
+  final Map<String, int?> keys;
+  final bool time;
+}
+
+const pCT6W = Prof('CT6W', 300.0, [8.0, 72.0, 170.0, 234.0], [1, 0, 3, 2], [_c6, _c6, _c6, _c6],
+    [(150.0, 40.0, 0, 0x80), (146.0, 76.0, 3, 0x80)], [('F3', 5, 0x80), ('F4', 1, 0x80), ('BT', 4, 0x80)], {
+  'ok': 0x10, 'rst': 0x01, 'F1': 0x41, 'F2': 0x42, 'F3': 0x47, 'F4': 0x5B, 'F5': 0x54, 'F6': 0x55,
+  'F7': 0x56, 'F8': 0x57, 'F9': 0x50, 'F10': 0x51, 'F11': 0x52, 'F12': 0x53, 'F0': 0x0D, 'clk': 0x43,
+  'set': 0x16, 'shift': 0x44, 'up': 0x13, 'left': 0x11, 'right': 0x12, 'down': 0x14,
+  'exit': 0x15, 'mute': 0x0C, 'al': 0x4C,
+  'n1': 0x02, 'n2': 0x03, 'n3': 0x04, 'n4': 0x05, 'n5': 0x06, 'n6': 0x07, 'n7': 0x08, 'n8': 0x09, 'n9': 0x0A, 'n0': 0x0B,
+  'su': 0x48, 'sd': 0x49, 'plus': 0x4A, 'minus': 0x4B, 'lap': 0x40, 'lap1': 0x4E, 'lap2': 0x4F, 'reca': 0x0F, 'pwr': 0x00,
+}, true);
+
+const pCT15R = Prof('CT15R', 440.0, [8.0, 72.0, 166.0, 230.0, 324.0, 388.0], [5, 4, 3, 2, 1, 0], [_tt, _uu, _tt, _uu, _tt, _uu],
+    [(150.0, 40.0, 3, 0x80), (146.0, 76.0, 3, 0x80), (308.0, 40.0, 3, 0x80), (304.0, 76.0, 3, 0x80)],
+    [('PM', 5, 0x80), ('F3', 1, 0x80), ('F4', 4, 0x01), ('MUTE', 0, 0x01), ('RTIM', 2, 0x01), ('BT', -1, 0)], {
+  'ok': 0x02, 'rst': 0x00, 'F1': 0x47, 'F2': 0x1A, 'F3': 0x46, 'F4': 0x16, 'F5': 0x5A, 'F6': 0x4B,
+  'F7': 0x4C, 'F8': 0x4E, 'F9': 0x4F, 'F10': 0x50, 'F11': 0x51, 'F12': null, 'F0': 0x0F, 'clk': 0x0B,
+  'set': 0x0D, 'shift': 0x15, 'up': 0x0A, 'left': 0x48, 'right': 0x49, 'down': 0x08,
+  'exit': 0x14, 'mute': 0x53, 'al': 0x22,
+  'n1': 0x07, 'n2': 0x09, 'n3': 0x1D, 'n4': 0x1F, 'n5': 0x19, 'n6': 0x1B, 'n7': 0x11, 'n8': 0x17, 'n9': 0x5D, 'n0': 0x4D,
+  'su': 0x04, 'sd': 0x03, 'plus': 0x0E, 'minus': 0x0C, 'lap': 0x10, 'lap1': null, 'lap2': null, 'reca': 0x44, 'pwr': 0x13,
+}, false);
+
+Prof profOf(String? n) => (n ?? '').startsWith('CT15R') ? pCT15R : pCT6W;
 
 // 색
 const cBody = Color(0xFF17181B);
@@ -53,7 +101,7 @@ class Ct6wApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'CT6W 리모컨',
+      title: '타이머 리모컨',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         brightness: Brightness.dark,
@@ -90,6 +138,7 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
   Timer? _ping, _tick;
   bool _pwrArm = false;
   Timer? _pwrTimer;
+  Prof _p = pCT6W;
 
   bool get _connected => _link == Link.connected && _rx != null;
   bool get _stale => !_connected || DateTime.now().difference(_lastRx).inMilliseconds > 2500;
@@ -103,6 +152,9 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
     });
     _tick = Timer.periodic(const Duration(milliseconds: 500), (_) {
       if (mounted) setState(() {}); // 신호 끊김 표시 갱신
+    });
+    SharedPreferences.getInstance().then((pr) {
+      if (mounted && pr.getString('prof') == 'CT15R') setState(() => _p = pCT15R);
     });
     WidgetsBinding.instance.addPostFrameCallback((_) => _start(auto: true));
   }
@@ -165,11 +217,11 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
     _scanSub?.cancel();
     _scanSub = UniversalBle.scanStream.listen((d) {
       final n = d.name ?? '';
-      if (n.startsWith(kNamePrefix)) found[d.deviceId] = d;
+      if (kPrefixes.any(n.startsWith)) found[d.deviceId] = d;
     });
     try {
       await UniversalBle.startScan(
-          scanFilter: ScanFilter(withNamePrefix: [kNamePrefix]));
+          scanFilter: ScanFilter(withNamePrefix: kPrefixes));
       await Future.delayed(const Duration(seconds: 4));
     } finally {
       try {
@@ -189,10 +241,10 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
     _busy = true;
     try {
       if (!await _ready()) return;
-      _setStatus('CT6W 찾는 중…', Link.scanning);
+      _setStatus('시계 찾는 중…', Link.scanning);
       final list = await _scan();
       if (list.isEmpty) {
-        _setStatus('CT6W 를 찾지 못했습니다 (시계 어댑터 전원 확인)', Link.idle);
+        _setStatus('CT6W / CT15R 를 찾지 못했습니다 (시계 어댑터 전원 확인)', Link.idle);
         return;
       }
       final prefs = await SharedPreferences.getInstance();
@@ -204,7 +256,7 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
       if (pick == null && list.length == 1) pick = list.first;
       if (pick == null) {
         if (auto) {
-          _setStatus('연결을 눌러 CT6W 를 고르세요', Link.idle);
+          _setStatus('연결을 눌러 시계를 고르세요', Link.idle);
           return;
         }
         pick = await _choose(list);
@@ -250,6 +302,14 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
   // 실제 연결 + 알림 켜기
   Future<void> _link1() async {
     final d = _dev!;
+    final p = profOf(d.name);
+    if (p != _p) {
+      setState(() {
+        _p = p;
+        _frame = List.filled(6, 0);
+      });
+      SharedPreferences.getInstance().then((pr) => pr.setString('prof', p.name));
+    }
     _setStatus('연결 중…', Link.connecting);
     await _connSub?.cancel();
     _connSub = d.connectionStream.listen((on) {
@@ -264,7 +324,7 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
     _valSub = tx.onValueReceived.listen(_onData);
     await tx.notifications.subscribe();
     _rx = rx;
-    _setStatus('연결됨 · ${d.name ?? 'CT6W'}', Link.connected);
+    _setStatus('연결됨 · ${d.name ?? _p.name}', Link.connected);
     WakelockPlus.enable();
     _key(0xFE); // 핑: 시계가 지금 화면을 바로 보냄
   }
@@ -392,7 +452,8 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
     }
     _pwrTimer?.cancel();
     setState(() => _pwrArm = false);
-    _press(0x00);
+    final k = _p.keys['pwr'];
+    if (k != null) _press(k);
   }
 
   // ---------------------------------------------------------------- 화면
@@ -413,39 +474,37 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
                 _face(),
                 const SizedBox(height: 14),
                 Row(children: [
-                  Expanded(flex: 14, child: _btn('시작 / 정지', 0x10, bg: cGo, h: 76, fs: 22, bold: true, enabled: on)),
+                  Expanded(flex: 14, child: _btn('시작 / 정지', 'ok', bg: cGo, h: 76, fs: 22, bold: true, enabled: on)),
                   const SizedBox(width: 10),
-                  Expanded(flex: 10, child: _btn('리셋', 0x01, bg: cStop, h: 76, fs: 22, bold: true, enabled: on)),
+                  Expanded(flex: 10, child: _btn('리셋', 'rst', bg: cStop, h: 76, fs: 22, bold: true, enabled: on)),
                 ]),
                 _title('모드'),
-                _grid(5, [
-                  _mode('F1', 0x41, cRed), _mode('F2', 0x42, cBlue), _mode('F3', 0x47, cYellow),
-                  _mode('F4', 0x5B, cWhite), _mode('F5', 0x54, cGreen),
-                  _mode('F6', 0x55, cGreen), _mode('F7', 0x56, cGreen), _mode('F8', 0x57, cGreen),
-                  _mode('F9', 0x50, cGreen), _mode('F10', 0x51, cWhite),
-                  _mode('F11', 0x52, cYellow), _mode('F12', 0x53, cWhite), _mode('F0', 0x0D, cKey),
-                ], tail: _mode('시계', 0x43, cKey), tailSpan: 2),
+                _grid(5, _only([
+                  ('F1', cRed), ('F2', cBlue), ('F3', cYellow), ('F4', cWhite), ('F5', cGreen),
+                  ('F6', cGreen), ('F7', cGreen), ('F8', cGreen), ('F9', cGreen), ('F10', cWhite),
+                  ('F11', cYellow), ('F12', cWhite), ('F0', cKey),
+                ].map((m) => (m.$1, _mode(m.$1, m.$1, m.$2)))), tail: _mode('시계', 'clk', cKey), tailSpan: 2),
                 _title('설정'),
                 _settings(on),
                 const SizedBox(height: 12),
                 _fold('숫자 입력', [
                   _grid(5, [
-                    for (var n = 1; n <= 9; n++) _btn('$n', 0x01 + n, enabled: on),
-                    _btn('0', 0x0B, enabled: on),
+                    for (var n = 1; n <= 9; n++) _btn('$n', 'n$n', enabled: on),
+                    _btn('0', 'n0', enabled: on),
                   ]),
                 ]),
                 const SizedBox(height: 12),
                 _fold('기타 기능', [
-                  _grid(4, [
-                    _btn('SU', 0x48, enabled: on), _btn('SD', 0x49, enabled: on),
-                    _btn('＋', 0x4A, enabled: on), _btn('－', 0x4B, enabled: on),
-                    _btn('LAP', 0x40, enabled: on), _btn('LAP1', 0x4E, enabled: on),
-                    _btn('LAP2', 0x4F, enabled: on), _btn('RECA', 0x0F, enabled: on),
-                  ]),
+                  _grid(4, _only([
+                    ('su', 'SU'), ('sd', 'SD'), ('plus', '＋'), ('minus', '－'),
+                    ('lap', 'LAP'), ('lap1', 'LAP1'), ('lap2', 'LAP2'), ('reca', 'RECA'),
+                  ].map((b) => (b.$1, _btn(b.$2, b.$1, enabled: on))))),
                   const SizedBox(height: 8),
                   Row(children: [
-                    Expanded(flex: 2, child: _raw('휴대폰 시각으로 시계 맞추기', _syncTime, enabled: on)),
-                    const SizedBox(width: 8),
+                    if (_p.time) ...[
+                      Expanded(flex: 2, child: _raw('휴대폰 시각으로 시계 맞추기', _syncTime, enabled: on)),
+                      const SizedBox(width: 8),
+                    ],
                     Expanded(child: _raw(_pwrArm ? '한 번 더' : '전원', _power,
                         bg: _pwrArm ? cStop : cKey, enabled: on)),
                   ]),
@@ -473,7 +532,7 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
       const SizedBox(width: 10),
       Expanded(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Text('CT6W 리모컨', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+          Text('${_p.name} 리모컨', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
           Text(_status, style: const TextStyle(fontSize: 14, color: cDim)),
         ]),
       ),
@@ -494,7 +553,16 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
   Widget _face() {
     final stale = _stale;
     final f = _frame;
-    bool bit7(int i) => (f[i] & 0x80) != 0;
+    final p = _p;
+    final ind = <Widget>[];
+    for (final (n, i, m) in p.leds) {
+      if (ind.isNotEmpty) ind.add(SizedBox(width: p.leds.length > 3 ? 12 : 22));
+      final lit = i < 0 ? !stale : (f[i] & m) != 0;
+      ind.add(n == 'BT'
+          ? Icon(Icons.bluetooth, size: 20, color: lit ? cBtOn : cBtOff,
+              shadows: lit ? const [Shadow(color: cBtOn, blurRadius: 6)] : null)
+          : _ind(n, lit));
+    }
     return Container(
       padding: const EdgeInsets.fromLTRB(14, 18, 14, 12),
       decoration: BoxDecoration(color: const Color(0xFF060606), borderRadius: BorderRadius.circular(18)),
@@ -502,23 +570,16 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
         Opacity(
           opacity: stale ? 0.35 : 1,
           child: Column(children: [
-            AspectRatio(aspectRatio: 300 / 112, child: CustomPaint(painter: SegPainter(f))),
+            AspectRatio(aspectRatio: p.w / 112, child: CustomPaint(painter: SegPainter(f, p))),
             const SizedBox(height: 8),
-            Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-              _ind('F3', bit7(5)),
-              const SizedBox(width: 22),
-              _ind('F4', bit7(1)),
-              const SizedBox(width: 22),
-              Icon(Icons.bluetooth, size: 20, color: bit7(4) ? cBtOn : cBtOff,
-                  shadows: bit7(4) ? const [Shadow(color: cBtOn, blurRadius: 6)] : null),
-            ]),
+            Row(mainAxisAlignment: MainAxisAlignment.center, children: ind),
           ]),
         ),
         if (stale)
           Padding(
             padding: const EdgeInsets.all(12),
             child: Text(
-              _connected ? '시계에서 화면 신호가 오지 않습니다 (어댑터 전원 확인)' : '위쪽 연결을 누르고 CT6W 를 고르세요',
+              _connected ? '시계에서 화면 신호가 오지 않습니다 (어댑터 전원 확인)' : '위쪽 연결을 누르고 CT6W 또는 CT15R 을 고르세요',
               textAlign: TextAlign.center,
               style: const TextStyle(color: cDim, fontSize: 15),
             ),
@@ -597,11 +658,17 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
     ]);
   }
 
-  Widget _mode(String t, int k, Color bg) => _btn(t, k, bg: bg, fs: 17, bold: true, enabled: _connected);
+  // 이 제품에 없는 버튼(코드 null)은 빼고 격자에 넣음
+  List<Widget> _only(Iterable<(String, Widget)> items) =>
+      [for (final (id, w) in items) if (_p.keys[id] != null) w];
 
-  Widget _btn(String t, int k,
-          {Color bg = cKey, double h = 48, double fs = 16, bool bold = false, bool enabled = true}) =>
-      _raw(t, () => _press(k), bg: bg, h: h, fs: fs, bold: bold, enabled: enabled);
+  Widget _mode(String t, String id, Color bg) => _btn(t, id, bg: bg, fs: 17, bold: true, enabled: _connected);
+
+  Widget _btn(String t, String id,
+          {Color bg = cKey, double h = 48, double fs = 16, bool bold = false, bool enabled = true}) {
+    final k = _p.keys[id];
+    return _raw(t, () { if (k != null) _press(k); }, bg: bg, h: h, fs: fs, bold: bold, enabled: enabled && k != null);
+  }
 
   Widget _raw(String t, VoidCallback on,
       {Color bg = cKey, double h = 48, double fs = 16, bool bold = false, bool enabled = true}) {
@@ -626,7 +693,7 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
   }
 
   Widget _settings(bool on) {
-    Widget arrow(IconData i, int k) => SizedBox(
+    Widget arrow(IconData i, String id) => SizedBox(
           height: 48,
           child: FilledButton(
             style: FilledButton.styleFrom(
@@ -635,7 +702,7 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
                 disabledBackgroundColor: cKey.withValues(alpha: 0.35),
                 padding: EdgeInsets.zero,
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
-            onPressed: on ? () => _press(k) : null,
+            onPressed: on ? () => _press(_p.keys[id]!) : null,
             child: Icon(i, size: 28),
           ),
         );
@@ -650,7 +717,7 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
             disabledBackgroundColor: cKey.withValues(alpha: 0.35),
             padding: EdgeInsets.zero,
             shape: const CircleBorder()),
-        onPressed: on ? () => _press(0x10) : null,
+        onPressed: on ? () => _press(_p.keys['ok']!) : null,
         child: const Text('OK', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
       ),
     );
@@ -658,36 +725,36 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
       Expanded(
           flex: 10,
           child: Column(children: [
-            _btn('SET', 0x16, enabled: on),
+            _btn('SET', 'set', enabled: on),
             const SizedBox(height: 8),
-            _btn('SHIFT', 0x44, enabled: on),
+            _btn('SHIFT', 'shift', enabled: on),
           ])),
       const SizedBox(width: 10),
       Expanded(
         flex: 16,
         child: Column(children: [
-          Row(children: [const Spacer(), Expanded(child: arrow(Icons.arrow_drop_up, 0x13)), const Spacer()]),
+          Row(children: [const Spacer(), Expanded(child: arrow(Icons.arrow_drop_up, 'up')), const Spacer()]),
           const SizedBox(height: 6),
           Row(children: [
-            Expanded(child: arrow(Icons.arrow_left, 0x11)),
+            Expanded(child: arrow(Icons.arrow_left, 'left')),
             const SizedBox(width: 6),
             Expanded(child: Center(child: ok)),
             const SizedBox(width: 6),
-            Expanded(child: arrow(Icons.arrow_right, 0x12)),
+            Expanded(child: arrow(Icons.arrow_right, 'right')),
           ]),
           const SizedBox(height: 6),
-          Row(children: [const Spacer(), Expanded(child: arrow(Icons.arrow_drop_down, 0x14)), const Spacer()]),
+          Row(children: [const Spacer(), Expanded(child: arrow(Icons.arrow_drop_down, 'down')), const Spacer()]),
         ]),
       ),
       const SizedBox(width: 10),
       Expanded(
           flex: 10,
           child: Column(children: [
-            _btn('EXIT', 0x15, enabled: on),
+            _btn('EXIT', 'exit', enabled: on),
             const SizedBox(height: 8),
-            _btn('MUTE', 0x0C, enabled: on),
+            _btn('MUTE', 'mute', enabled: on),
             const SizedBox(height: 8),
-            _btn('AL', 0x4C, enabled: on),
+            _btn('AL', 'al', enabled: on),
           ])),
     ]);
   }
@@ -696,8 +763,9 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
 // ---------------------------------------------------------------- 7세그먼트
 
 class SegPainter extends CustomPainter {
-  SegPainter(this.f);
+  SegPainter(this.f, this.p);
   final List<int> f;
+  final Prof p;
 
   // 60x100 칸 안의 세그먼트 (웹 앱과 같은 모양)
   static Path _h(double y) => Path()
@@ -716,49 +784,39 @@ class SegPainter extends CustomPainter {
     ..lineTo(x - 5, y2 - 5)
     ..lineTo(x - 5, y1 + 5)
     ..close();
-  // [비트, 모양]  a=5 b=6 c=0 d=1 e=2 f=4 g=3
-  static final List<(int, Path)> _segs = [
-    (5, _h(6)),
-    (6, _v(54, 7, 49)),
-    (0, _v(54, 51, 93)),
-    (1, _h(94)),
-    (2, _v(6, 51, 93)),
-    (4, _v(6, 7, 49)),
-    (3, _h(50)),
+  // a b c d e f g 모양 (비트 번호는 프로필 seg 에서)
+  static final List<Path> _shapes = [
+    _h(6), _v(54, 7, 49), _v(54, 51, 93), _h(94), _v(6, 51, 93), _v(6, 7, 49), _h(50),
   ];
-  static const _xs = [8.0, 72.0, 170.0, 234.0];
 
   @override
   void paint(Canvas canvas, Size size) {
-    final k = size.width / 300;
+    final k = size.width / p.w;
     canvas.scale(k, k);
     final on = Paint()..color = cLed;
     final glow = Paint()
       ..color = cLed.withValues(alpha: 0.6)
       ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3);
     final off = Paint()..color = cLedOff;
-    final order = [f[1], f[0], f[3], f[2]]; // 화면 왼쪽부터 b1 b0 : b3 b2
-    for (var d = 0; d < 4; d++) {
+    for (var d = 0; d < p.xs.length; d++) {
+      final v = f[p.order[d]];
       canvas.save();
-      canvas.translate(_xs[d], 8);
+      canvas.translate(p.xs[d], 8);
       canvas.transform(Float64List.fromList([1, 0, 0, 0, -0.105, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])); // 기울임
-      for (final (bit, path) in _segs) {
-        final lit = (order[d] >> bit) & 1 == 1;
-        if (lit) canvas.drawPath(path, glow);
-        canvas.drawPath(path, lit ? on : off);
+      for (var s = 0; s < 7; s++) {
+        final lit = (v >> p.seg[d][s]) & 1 == 1;
+        if (lit) canvas.drawPath(_shapes[s], glow);
+        canvas.drawPath(_shapes[s], lit ? on : off);
       }
       canvas.restore();
     }
-    // 가운데 ':' 위 = b0 bit7 (LD5), 아래 = b3 bit7 (LD2)
-    void dot(double x, double y, bool lit) {
+    for (final (x, y, i, m) in p.colons) {
+      final lit = (f[i] & m) != 0;
       if (lit) canvas.drawCircle(Offset(x, y), 6, glow);
       canvas.drawCircle(Offset(x, y), 6, lit ? on : off);
     }
-
-    dot(150, 40, (f[0] & 0x80) != 0);
-    dot(146, 76, (f[3] & 0x80) != 0);
   }
 
   @override
-  bool shouldRepaint(SegPainter old) => old.f != f;
+  bool shouldRepaint(SegPainter old) => old.f != f || old.p != p;
 }
