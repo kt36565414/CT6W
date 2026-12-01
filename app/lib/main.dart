@@ -78,7 +78,7 @@ const pCT6D = Prof('CT6D', 440.0, [8.0, 72.0, 166.0, 230.0, 324.0, 388.0], [5, 4
   'exit': 0x14, 'mute': 0x53, 'al': 0x22,
   'n1': 0x07, 'n2': 0x09, 'n3': 0x1D, 'n4': 0x1F, 'n5': 0x19, 'n6': 0x1B, 'n7': 0x11, 'n8': 0x17, 'n9': 0x5D, 'n0': 0x4D,
   'su': 0x04, 'sd': 0x03, 'plus': 0x0E, 'minus': 0x0C, 'lap': 0x10, 'lap1': null, 'lap2': null, 'reca': 0x44, 'pwr': 0x13,
-}, false);
+}, true); // F6: R33 부터 시각 맞추기
 
 Prof profOf(String? n) => RegExp(r'^CT(6D|15R)').hasMatch(n ?? '') ? pCT6D : pCT4D;
 
