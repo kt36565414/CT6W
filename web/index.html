@@ -11,6 +11,7 @@
      - 길게 누르기: ▲▼◀▶ ＋－ SU SD 를 누르고 있으면 계속 반복
      - 큰 화면: 숫자만 화면 가득 (모니터 미러링용), 화면을 누르면 돌아옴
      - 프리셋 이름: F5~F9 를 길게 누르면 이름 붙이기 (이 휴대폰에만 저장)
+     - CT-6D 도 휴대폰 시각으로 시계 맞추기 (펌웨어 R33 이상)
      A8 2026-12-01: 맨 아래 안내문에 공용 모델 표시 (CT-6D: CT15R · CT23C · CT5C · CT5GL · FPCT5R 공용)
      A7 2026-12-01: 이름 정리 - 4자리 계열 CT-4D (CT4D-xxx), 6자리 계열 CT-6D (CT6D-xxx)
      이전 이름 CT6W-, CT15R- 모듈도 그대로 인식
@@ -206,7 +207,7 @@ const PROF={
     keys:{ok:0x02,rst:0x00,F1:0x47,F2:0x1A,F3:0x46,F4:0x16,F5:0x5A,F6:0x4B,F7:0x4C,F8:0x4E,F9:0x4F,F10:0x50,F11:0x51,F12:null,F0:0x0F,clk:0x0B,
       set:0x0D,shift:0x15,up:0x0A,left:0x48,right:0x49,down:0x08,exit:0x14,mute:0x53,al:0x22,
       n1:0x07,n2:0x09,n3:0x1D,n4:0x1F,n5:0x19,n6:0x1B,n7:0x11,n8:0x17,n9:0x5D,n0:0x4D,
-      su:0x04,sd:0x03,plus:0x0E,minus:0x0C,lap:0x10,lap1:null,lap2:null,reca:0x44,pwr:0x13},time:false}
+      su:0x04,sd:0x03,plus:0x0E,minus:0x0C,lap:0x10,lap1:null,lap2:null,reca:0x44,pwr:0x13},time:true}
 };
 let P=PROF.CT4D;
 const profOf=n=>/^CT(6D|15R)/.test(n||'')?PROF.CT6D:PROF.CT4D;
