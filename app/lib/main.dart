@@ -1,4 +1,6 @@
-// 타이머 리모컨 Flutter 앱 F5 (2026-12-01) - 웹 앱 A8 과 같은 화면/동작
+// 타이머 리모컨 Flutter 앱 F6 (2026-12-01) - 웹 앱 A9 + 근처 자동 연결, ESP32 B7 과 함께
+//   F6: 연결 잠금(비밀번호) · 타이머 이름 · 길게 누르기 반복 · 큰 화면 · 프리셋 이름(F5~F9 길게)
+//       · 근처 오면 자동 연결(앱이 켜져 있는 동안) · 다른 타이머로 바꾸기
 //   F5: 맨 아래 안내문에 공용 모델 표시 (CT-6D: CT15R · CT23C · CT5C · CT5GL · FPCT5R 공용)
 //   F4: 이름 정리. 4자리 계열 CT-4D (기기 CT4D-xxx, 예전 CT6W-), 6자리 계열 CT-6D (기기 CT6D-xxx, 예전 CT15R-)
 //       CT-6D = CT15R·CT23C·CT5C·CT5GL·FPCT5R 공용 (펌웨어 R32)
@@ -19,6 +21,7 @@
 //                   b5 = F3(LD4), b1 = F4(LD1), b4 = 블루투스(LD6)
 
 import 'dart:async';
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -31,7 +34,9 @@ const kNus = '6e400001-b5a3-f393-e0a9-e50e24dcca9e';
 const kRx = '6e400002-b5a3-f393-e0a9-e50e24dcca9e'; // 휴대폰 -> 시계 (쓰기)
 const kTx = '6e400003-b5a3-f393-e0a9-e50e24dcca9e'; // 시계 -> 휴대폰 (알림)
 const kPrefixes = ['CT4D', 'CT6D', 'CT6W', 'CT15R'];
-const kAppVersion = 'F5';
+const kAppVersion = 'F6';
+const kRepeat = {'up', 'down', 'left', 'right', 'plus', 'minus', 'su', 'sd'};
+const kPreset = {'F5', 'F6', 'F7', 'F8', 'F9'};
 
 // ---------------------------------------------------------------- 제품 프로필
 // seg: 자리마다 [a,b,c,d,e,f,g] 비트 번호.  keys: 버튼 -> IR 코드 (null = 버튼 숨김)
@@ -144,6 +149,15 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
   bool _pwrArm = false;
   Timer? _pwrTimer;
   Prof _p = pCT4D;
+  // F6
+  bool _lkHas = false, _lkOk = true, _askingPin = false;
+  String _alias = '';
+  final Map<String, String> _pn = {}; // 프리셋 이름 (이 휴대폰에만)
+  Timer? _rep, _autoT;
+  bool _big = false;
+  bool _autoOn = true; // 근처 오면 자동 연결
+  bool _userOff = false; // 사용자가 끊기를 누름 -> 자동 연결 쉼
+  bool _fg = true; // 앱이 화면에 보임
 
   bool get _connected => _link == Link.connected && _rx != null;
   bool get _stale => !_connected || DateTime.now().difference(_lastRx).inMilliseconds > 2500;
@@ -160,8 +174,15 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
     });
     SharedPreferences.getInstance().then((pr) {
       final v = pr.getString('prof');
-      if (mounted && (v == 'CT6D' || v == 'CT15R')) setState(() => _p = pCT6D);
+      if (!mounted) return;
+      setState(() {
+        if (v == 'CT6D' || v == 'CT15R') _p = pCT6D;
+        _autoOn = pr.getBool('autoOn') ?? true;
+      });
+      _loadPresets();
     });
+    // F6 근처 자동 연결: 끊겨 있으면 8초마다 3초 찾아서 기억한 타이머가 있으면 연결
+    _autoT = Timer.periodic(const Duration(seconds: 8), (_) => _autoProbe());
     WidgetsBinding.instance.addPostFrameCallback((_) => _start(auto: true));
   }
 
@@ -171,6 +192,8 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
     _ping?.cancel();
     _tick?.cancel();
     _pwrTimer?.cancel();
+    _rep?.cancel();
+    _autoT?.cancel();
     _connSub?.cancel();
     _valSub?.cancel();
     _scanSub?.cancel();
@@ -180,6 +203,7 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState s) {
+    _fg = s == AppLifecycleState.resumed;
     // 다른 화면에 갔다가 돌아오면: 끊겨 있으면 다시 연결
     if (s == AppLifecycleState.resumed && _want && !_connected && !_busy) {
       _reconnect();
@@ -218,7 +242,7 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
   }
 
   // 찾기: 4초 동안 CT4D-/CT6D- (예전 CT6W-/CT15R-) 를 모음
-  Future<List<BleDevice>> _scan() async {
+  Future<List<BleDevice>> _scan({int secs = 4}) async {
     final found = <String, BleDevice>{};
     _scanSub?.cancel();
     _scanSub = UniversalBle.scanStream.listen((d) {
@@ -228,7 +252,7 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
     try {
       await UniversalBle.startScan(
           scanFilter: ScanFilter(withNamePrefix: kPrefixes));
-      await Future.delayed(const Duration(seconds: 4));
+      await Future.delayed(Duration(seconds: secs));
     } finally {
       try {
         await UniversalBle.stopScan();
@@ -242,9 +266,10 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
   }
 
   // 시작/연결 버튼: auto=true 면 앱 켤 때 (기억한 기기나 1대뿐일 때만 자동 연결)
-  Future<void> _start({bool auto = false}) async {
+  Future<void> _start({bool auto = false, bool pickAlways = false}) async {
     if (_busy) return;
     _busy = true;
+    _userOff = false;
     try {
       if (!await _ready()) return;
       _setStatus('시계 찾는 중…', Link.scanning);
@@ -256,10 +281,12 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
       final prefs = await SharedPreferences.getInstance();
       final last = prefs.getString('lastId');
       BleDevice? pick;
-      for (final d in list) {
-        if (d.deviceId == last) pick = d;
+      if (!pickAlways) {
+        for (final d in list) {
+          if (d.deviceId == last) pick = d;
+        }
+        if (pick == null && list.length == 1) pick = list.first;
       }
-      if (pick == null && list.length == 1) pick = list.first;
       if (pick == null) {
         if (auto) {
           _setStatus('연결을 눌러 시계를 고르세요', Link.idle);
@@ -295,8 +322,8 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
           for (final d in list)
             ListTile(
               leading: const Icon(Icons.bluetooth, color: cBtOn),
-              title: Text(d.name ?? d.deviceId),
-              subtitle: Text(d.deviceId, style: const TextStyle(color: cDim)),
+              title: Text(_shortName(d.name) ?? d.deviceId),
+              subtitle: Text('${d.name ?? ''}  ${profOf(d.name).title}', style: const TextStyle(color: cDim)),
               onTap: () => Navigator.pop(c, d),
             ),
           const SizedBox(height: 8),
@@ -315,8 +342,12 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
         _frame = List.filled(6, 0);
       });
       SharedPreferences.getInstance().then((pr) => pr.setString('prof', p.name));
+      _loadPresets();
     }
     _setStatus('연결 중…', Link.connecting);
+    _lkHas = false;
+    _lkOk = true;
+    _alias = '';
     await _connSub?.cancel();
     _connSub = d.connectionStream.listen((on) {
       if (!on) _lost();
@@ -330,7 +361,7 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
     _valSub = tx.onValueReceived.listen(_onData);
     await tx.notifications.subscribe();
     _rx = rx;
-    _setStatus('연결됨 · ${d.name ?? _p.name}', Link.connected);
+    _setStatus('연결됨 · ${_label()}', Link.connected);
     WakelockPlus.enable();
     _key(0xFE); // 핑: 시계가 지금 화면을 바로 보냄
   }
@@ -369,6 +400,7 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
 
   Future<void> _disconnect() async {
     _want = false;
+    _userOff = true;
     _rx = null;
     WakelockPlus.disable();
     try {
@@ -387,15 +419,22 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
       }
       if (_buf.length < 3) return;
       final len = _buf[2];
-      if (_buf[1] != 0x0D || len < 1 || len > 12) {
+      final t = _buf[1];
+      if (!((t == 0x0D && len >= 1 && len <= 12) || (t == 0x0E && len >= 3 && len <= 40))) {
         _buf.removeAt(0);
         continue;
       }
-      final need = len + 5;
+      final need = t == 0x0D ? len + 5 : len + 4;
       if (_buf.length < need) return;
       var sum = 0;
       for (var i = 1; i < need - 1; i++) {
         sum = (sum + _buf[i]) & 0xFF;
+      }
+      if (sum == _buf[need - 1] && t == 0x0E) {
+        final d = _buf.sublist(3, need - 1);
+        _buf.removeRange(0, need);
+        _onLock(d);
+        continue;
       }
       if (sum == _buf[need - 1]) {
         final f = _buf.sublist(4, need - 1);
@@ -410,6 +449,269 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
         _buf.removeAt(0);
       }
     }
+  }
+
+  // ---------------------------------------------------------------- F6 잠금·이름
+  // 받음: AA 0E n [비밀번호있음 인증됨 결과 이름...] sum
+  // 보냄: AA 0E 04 d1..d4 sum 입력 / AA 0F 04 d.. sum 정하기 / AA 0F 00 sum 없애기 / AA 10 n 이름 sum
+  String? _shortName(String? n) {
+    if (n == null) return null;
+    final i = n.indexOf('-');
+    return i > 0 && i < n.length - 1 ? n.substring(i + 1) : n;
+  }
+
+  String _label() => _alias.isNotEmpty ? _alias : (_shortName(_dev?.name) ?? _p.name);
+
+  List<int> _pkt(int t, List<int> data) {
+    final p = [0xAA, t, data.length, ...data];
+    var s = 0;
+    for (var i = 1; i < p.length; i++) {
+      s = (s + p[i]) & 0xFF;
+    }
+    return [...p, s];
+  }
+
+  void _onLock(List<int> d) {
+    final res = d[2];
+    String alias = '';
+    try {
+      alias = utf8.decode(d.sublist(3), allowMalformed: true);
+    } catch (_) {}
+    setState(() {
+      _lkHas = d[0] == 1;
+      _lkOk = d[1] == 1;
+      _alias = alias;
+    });
+    const msg = {2: '비밀번호가 틀렸습니다', 3: '5번 틀려서 30초 동안 막혔습니다', 4: '비밀번호를 먼저 넣어 주세요', 5: '저장했습니다'};
+    if (_connected) _setStatus('${msg[res] != null ? '${msg[res]} · ' : '연결됨 · '}${_label()}', Link.connected);
+    if (_lkHas && !_lkOk && res != 3) _askPin();
+  }
+
+  Future<String?> _ask(String title, String text, {String init = '', bool pin = false, int max = 24}) {
+    final c = TextEditingController(text: init);
+    return showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: cPanel,
+        title: Text(title),
+        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(text, style: const TextStyle(color: cDim, fontSize: 14)),
+          const SizedBox(height: 12),
+          TextField(
+            controller: c,
+            autofocus: true,
+            maxLength: max,
+            obscureText: pin,
+            keyboardType: pin ? TextInputType.number : TextInputType.text,
+            inputFormatters: pin ? [FilteringTextInputFormatter.digitsOnly] : null,
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 22, letterSpacing: pin ? 8 : 0),
+            onSubmitted: (v) => Navigator.pop(ctx, v),
+          ),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('취소')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, c.text), child: const Text('확인')),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _askPin() async {
+    if (_askingPin || !mounted) return;
+    _askingPin = true;
+    final v = await _ask('비밀번호', '이 타이머는 잠겨 있습니다. 숫자 4자리를 넣어 주세요.', pin: true, max: 4);
+    _askingPin = false;
+    if (v == null) return;
+    if (!RegExp(r'^\d{4}$').hasMatch(v)) {
+      _askPin();
+      return;
+    }
+    _send(_pkt(0x0E, v.codeUnits.map((c) => c - 48).toList()));
+  }
+
+  Future<void> _settingsSheet() async {
+    final what = await showModalBottomSheet<int>(
+      context: context,
+      backgroundColor: cPanel,
+      builder: (c) => SafeArea(
+        child: StatefulBuilder(
+          builder: (c, setS) => Column(mainAxisSize: MainAxisSize.min, children: [
+            const Padding(
+                padding: EdgeInsets.all(16),
+                child: Text('리모컨 설정', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600))),
+            ListTile(
+                leading: const Icon(Icons.swap_horiz),
+                title: const Text('다른 타이머 연결'),
+                subtitle: const Text('근처 타이머 목록에서 고르기', style: TextStyle(color: cDim)),
+                onTap: () => Navigator.pop(c, 1)),
+            ListTile(
+                enabled: _connected,
+                leading: const Icon(Icons.edit),
+                title: const Text('타이머 이름 바꾸기'),
+                subtitle: Text(_connected ? '지금: ${_label()}' : '연결 후 사용', style: const TextStyle(color: cDim)),
+                onTap: () => Navigator.pop(c, 2)),
+            ListTile(
+                enabled: _connected,
+                leading: const Icon(Icons.lock_outline),
+                title: Text(_lkHas ? '비밀번호 바꾸기' : '비밀번호 정하기 (연결 잠금)'),
+                onTap: () => Navigator.pop(c, 3)),
+            if (_lkHas)
+              ListTile(
+                  enabled: _connected,
+                  leading: const Icon(Icons.lock_open),
+                  title: const Text('비밀번호 없애기'),
+                  onTap: () => Navigator.pop(c, 4)),
+            SwitchListTile(
+              secondary: const Icon(Icons.near_me),
+              title: const Text('근처 오면 자동 연결'),
+              subtitle: const Text('앱이 켜져 있을 때, 마지막 타이머', style: TextStyle(color: cDim)),
+              value: _autoOn,
+              onChanged: (v) {
+                setS(() => _autoOn = v);
+                setState(() {});
+                SharedPreferences.getInstance().then((pr) => pr.setBool('autoOn', v));
+              },
+            ),
+            const SizedBox(height: 8),
+          ]),
+        ),
+      ),
+    );
+    if (what == null || !mounted) return;
+    if (what == 1) {
+      if (_connected) await _disconnect();
+      _start(pickAlways: true);
+      return;
+    }
+    if (!_connected) return;
+    if (_lkHas && !_lkOk) {
+      _askPin();
+      return;
+    }
+    if (what == 2) {
+      final n = await _ask('타이머 이름', '블루투스 이름 뒤에 붙습니다 (예: 1번 링). 한글 8자까지 · 비우면 기본 이름',
+          init: _alias, max: 12);
+      if (n == null) return;
+      final b = utf8.encode(n.trim());
+      if (b.length > 24) {
+        _setStatus('이름이 너무 깁니다 (한글 8자까지)', _link);
+        return;
+      }
+      await _send(_pkt(0x10, b));
+      _setStatus('이름 저장 - 타이머 모듈이 다시 시작합니다', _link);
+    } else if (what == 3) {
+      final a = await _ask('새 비밀번호', '숫자 4자리. 잊으면 ESP32 보드의 BOOT 버튼을 5초 누르면 지워집니다.', pin: true, max: 4);
+      if (a == null) return;
+      if (!RegExp(r'^\d{4}$').hasMatch(a)) {
+        _setStatus('숫자 4자리로 넣어 주세요', _link);
+        return;
+      }
+      final b2 = await _ask('한 번 더', '같은 비밀번호를 다시 넣어 주세요', pin: true, max: 4);
+      if (b2 != a) {
+        _setStatus('두 번 넣은 비밀번호가 다릅니다', _link);
+        return;
+      }
+      _send(_pkt(0x0F, a.codeUnits.map((c) => c - 48).toList()));
+    } else if (what == 4) {
+      _send(_pkt(0x0F, []));
+    }
+  }
+
+  // ---------------------------------------------------------------- F6 프리셋 이름
+  Future<void> _loadPresets() async {
+    final pr = await SharedPreferences.getInstance();
+    if (!mounted) return;
+    setState(() {
+      _pn.clear();
+      for (final id in kPreset) {
+        final v = pr.getString('pn_${_p.name}_$id');
+        if (v != null && v.isNotEmpty) _pn[id] = v;
+      }
+    });
+  }
+
+  Future<void> _renamePreset(String id) async {
+    HapticFeedback.mediumImpact();
+    final v = await _ask('$id 이름', '예: 1라운드 3분 · 비우면 이름 지움', init: _pn[id] ?? '', max: 10);
+    if (v == null) return;
+    final pr = await SharedPreferences.getInstance();
+    if (v.trim().isEmpty) {
+      await pr.remove('pn_${_p.name}_$id');
+    } else {
+      await pr.setString('pn_${_p.name}_$id', v.trim());
+    }
+    _loadPresets();
+  }
+
+  // ---------------------------------------------------------------- F6 길게 누르기 반복
+  void _repStart(String id) {
+    final k = _p.keys[id];
+    if (k == null || !_connected) return;
+    _press(k);
+    _rep?.cancel();
+    _rep = Timer(const Duration(milliseconds: 400), () {
+      _rep = Timer.periodic(const Duration(milliseconds: 150), (_) {
+        if (_connected) _key(k);
+      });
+    });
+  }
+
+  void _repStop() {
+    _rep?.cancel();
+    _rep = null;
+  }
+
+  // ---------------------------------------------------------------- F6 근처 자동 연결
+  Future<void> _autoProbe() async {
+    if (!_autoOn || _userOff || !_fg || _busy || _connected || _want || _big) return;
+    final pr = await SharedPreferences.getInstance();
+    final last = pr.getString('lastId');
+    if (last == null) return;
+    try {
+      if (await UniversalBle.getBluetoothAvailabilityState() != AvailabilityState.poweredOn) return;
+    } catch (_) {
+      return;
+    }
+    _busy = true;
+    BleDevice? hit;
+    try {
+      final list = await _scan(secs: 3);
+      for (final d in list) {
+        if (d.deviceId == last) hit = d;
+      }
+    } catch (_) {
+    } finally {
+      _busy = false;
+    }
+    if (hit == null || _connected || _userOff) {
+      if (mounted && _link == Link.idle) _setStatus('근처 타이머 기다리는 중…', Link.idle);
+      return;
+    }
+    _dev = hit;
+    _want = true;
+    _busy = true;
+    try {
+      await _link1();
+    } catch (_) {
+      _want = false;
+      _setStatus('자동 연결 실패 - 연결을 눌러 주세요', Link.idle);
+    } finally {
+      _busy = false;
+    }
+  }
+
+  // ---------------------------------------------------------------- F6 큰 화면
+  void _enterBig() {
+    setState(() => _big = true);
+    SystemChrome.setPreferredOrientations([DeviceOrientation.landscapeLeft, DeviceOrientation.landscapeRight, DeviceOrientation.portraitUp]);
+    SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+  }
+
+  void _leaveBig() {
+    setState(() => _big = false);
+    SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
+    SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   }
 
   // 보내기
@@ -467,6 +769,23 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     final on = _connected;
+    if (_big) {
+      // F6 큰 화면: 숫자만 가득, 누르거나 뒤로 가기로 돌아옴
+      return PopScope(
+        canPop: false,
+        onPopInvokedWithResult: (did, _) {
+          if (!did) _leaveBig();
+        },
+        child: Scaffold(
+          backgroundColor: const Color(0xFF060606),
+          body: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: _leaveBig,
+            child: Center(child: Padding(padding: const EdgeInsets.all(16), child: _face(big: true))),
+          ),
+        ),
+      );
+    }
     return Scaffold(
       body: SafeArea(
         child: Center(
@@ -492,6 +811,12 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
                 ].map((m) => (m.$1, _mode(m.$1, m.$1, m.$2)))), tail: _mode('시계', 'clk', cKey), tailSpan: 2),
                 _title('설정'),
                 _settings(on),
+                const SizedBox(height: 12),
+                Row(children: [
+                  Expanded(child: _raw('큰 화면', _enterBig)),
+                  const SizedBox(width: 8),
+                  Expanded(child: _raw('리모컨 설정', _settingsSheet)),
+                ]),
                 const SizedBox(height: 12),
                 _fold('숫자 입력', [
                   _grid(5, [
@@ -539,7 +864,14 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
       Expanded(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(_p.title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
-          Text(_status, style: const TextStyle(fontSize: 14, color: cDim)),
+          Row(children: [
+            Flexible(child: Text(_status, style: const TextStyle(fontSize: 14, color: cDim), overflow: TextOverflow.ellipsis)),
+            if (_connected && _lkHas)
+              Padding(
+                padding: const EdgeInsets.only(left: 4),
+                child: Icon(_lkOk ? Icons.lock_open : Icons.lock, size: 15, color: _lkOk ? cDim : const Color(0xFFE0A019)),
+              ),
+          ]),
         ]),
       ),
       SizedBox(
@@ -556,18 +888,28 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
     ]);
   }
 
-  Widget _face() {
+  Widget _face({bool big = false}) {
     final stale = _stale;
     final f = _frame;
     final p = _p;
     final ind = <Widget>[];
     for (final (n, i, m) in p.leds) {
-      if (ind.isNotEmpty) ind.add(SizedBox(width: p.leds.length > 3 ? 12 : 22));
+      if (ind.isNotEmpty) ind.add(SizedBox(width: big ? 28 : (p.leds.length > 3 ? 12 : 22)));
       final lit = i < 0 ? !stale : (f[i] & m) != 0;
       ind.add(n == 'BT'
           ? Icon(Icons.bluetooth, size: 20, color: lit ? cBtOn : cBtOff,
               shadows: lit ? const [Shadow(color: cBtOn, blurRadius: 6)] : null)
-          : _ind(n, lit));
+          : _ind(n, lit, big: big));
+    }
+    if (big) {
+      return Opacity(
+        opacity: stale ? 0.35 : 1,
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Flexible(child: AspectRatio(aspectRatio: p.w / 112, child: CustomPaint(painter: SegPainter(f, p)))),
+          const SizedBox(height: 12),
+          Row(mainAxisAlignment: MainAxisAlignment.center, children: ind),
+        ]),
+      );
     }
     return Container(
       padding: const EdgeInsets.fromLTRB(14, 18, 14, 12),
@@ -594,17 +936,17 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
     );
   }
 
-  Widget _ind(String t, bool on) => Row(children: [
+  Widget _ind(String t, bool on, {bool big = false}) => Row(children: [
         Container(
-          width: 9,
-          height: 9,
+          width: big ? 16 : 9,
+          height: big ? 16 : 9,
           decoration: BoxDecoration(
               color: on ? cLed : cLedOff,
               shape: BoxShape.circle,
               boxShadow: on ? const [BoxShadow(color: cLed, blurRadius: 6)] : null),
         ),
         const SizedBox(width: 5),
-        Text(t, style: const TextStyle(fontSize: 12, color: Color(0xFF6B6F77))),
+        Text(t, style: TextStyle(fontSize: big ? 20 : 12, color: const Color(0xFF6B6F77))),
       ]);
 
   Widget _title(String t) => Padding(
@@ -673,11 +1015,27 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
   Widget _btn(String t, String id,
           {Color bg = cKey, double h = 48, double fs = 16, bool bold = false, bool enabled = true}) {
     final k = _p.keys[id];
-    return _raw(t, () { if (k != null) _press(k); }, bg: bg, h: h, fs: fs, bold: bold, enabled: enabled && k != null);
+    final en = enabled && k != null;
+    if (kRepeat.contains(id)) {
+      // F6: 누르고 있으면 반복 (누를 때 1번 + 0.4초 뒤 0.15초마다)
+      return Listener(
+        onPointerDown: en ? (_) => _repStart(id) : null,
+        onPointerUp: (_) => _repStop(),
+        onPointerCancel: (_) => _repStop(),
+        child: _raw(t, () {}, bg: bg, h: h, fs: fs, bold: bold, enabled: en),
+      );
+    }
+    if (kPreset.contains(id)) {
+      // F6: 길게 누르면 프리셋 이름 붙이기
+      return _raw(t, () { if (k != null) _press(k); }, bg: bg, h: h, fs: fs, bold: bold, enabled: en,
+          long: () => _renamePreset(id), sub: _pn[id]);
+    }
+    return _raw(t, () { if (k != null) _press(k); }, bg: bg, h: h, fs: fs, bold: bold, enabled: en);
   }
 
   Widget _raw(String t, VoidCallback on,
-      {Color bg = cKey, double h = 48, double fs = 16, bool bold = false, bool enabled = true}) {
+      {Color bg = cKey, double h = 48, double fs = 16, bool bold = false, bool enabled = true,
+      VoidCallback? long, String? sub}) {
     final light = bg.computeLuminance() > 0.45; // 노랑/흰색 버튼은 검정 글자
     return SizedBox(
       height: h,
@@ -691,9 +1049,16 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         ),
         onPressed: enabled ? on : null,
-        child: Text(t,
-            textAlign: TextAlign.center,
-            style: TextStyle(fontSize: fs, fontWeight: bold ? FontWeight.w700 : FontWeight.w500)),
+        onLongPress: enabled ? long : null,
+        child: sub == null
+            ? Text(t,
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: fs, fontWeight: bold ? FontWeight.w700 : FontWeight.w500))
+            : Column(mainAxisSize: MainAxisSize.min, children: [
+                Text(t, style: TextStyle(fontSize: fs - 2, fontWeight: bold ? FontWeight.w700 : FontWeight.w500, height: 1.1)),
+                Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w500, height: 1.1)),
+              ]),
       ),
     );
   }
@@ -708,9 +1073,15 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
                 disabledBackgroundColor: cKey.withValues(alpha: 0.35),
                 padding: EdgeInsets.zero,
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
-            onPressed: on ? () => _press(_p.keys[id]!) : null,
+            onPressed: on ? () {} : null,
             child: Icon(i, size: 28),
           ),
+        );
+    Widget arrowR(IconData i, String id) => Listener(
+          onPointerDown: on ? (_) => _repStart(id) : null,
+          onPointerUp: (_) => _repStop(),
+          onPointerCancel: (_) => _repStop(),
+          child: arrow(i, id),
         );
     // 가운데 OK: 둥근 버튼, 지름 59 (기존 48 + 3mm)
     final ok = SizedBox(
@@ -739,17 +1110,17 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
       Expanded(
         flex: 16,
         child: Column(children: [
-          Row(children: [const Spacer(), Expanded(child: arrow(Icons.arrow_drop_up, 'up')), const Spacer()]),
+          Row(children: [const Spacer(), Expanded(child: arrowR(Icons.arrow_drop_up, 'up')), const Spacer()]),
           const SizedBox(height: 6),
           Row(children: [
-            Expanded(child: arrow(Icons.arrow_left, 'left')),
+            Expanded(child: arrowR(Icons.arrow_left, 'left')),
             const SizedBox(width: 6),
             Expanded(child: Center(child: ok)),
             const SizedBox(width: 6),
-            Expanded(child: arrow(Icons.arrow_right, 'right')),
+            Expanded(child: arrowR(Icons.arrow_right, 'right')),
           ]),
           const SizedBox(height: 6),
-          Row(children: [const Spacer(), Expanded(child: arrow(Icons.arrow_drop_down, 'down')), const Spacer()]),
+          Row(children: [const Spacer(), Expanded(child: arrowR(Icons.arrow_drop_down, 'down')), const Spacer()]),
         ]),
       ),
       const SizedBox(width: 10),
