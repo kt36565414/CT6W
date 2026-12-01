@@ -5,7 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <meta name="theme-color" content="#111214">
 <title>타이머 리모컨</title>
-<!-- A6 2026-11-30: CT6W(4자리)·CT15R(6자리) 자동 구분, 연결된 기기 이름으로 화면·키 코드 전환
+<!-- A6b 2026-12-01: 다시 연결 안 되는 문제 - 페이지를 닫거나 새로고침할 때 연결을 확실히 끊음,
+     연결 버튼은 먼저 전에 연결했던 기기로 바로 접속 시도 (PC 가 연결을 잡고 있으면 목록에 안 나오므로)
+     A6 2026-11-30: CT6W(4자리)·CT15R(6자리) 자동 구분, 연결된 기기 이름으로 화면·키 코드 전환
      A5 2026-11-29: 모드 버튼 색, MUTE/AL 설정 자리로, SU SD + - / LAP 줄 교체, OK 둥글고 크게 -->
 <style>
 /*
@@ -136,7 +138,7 @@ details>div{padding-bottom:12px}
   </div>
 </details>
 
-<p class="note">버튼은 IR 리모컨과 같은 동작을 합니다. 화면은 시계 본체에서 받은 그대로 표시됩니다. (앱 A6)</p>
+<p class="note">버튼은 IR 리모컨과 같은 동작을 합니다. 화면은 시계 본체에서 받은 그대로 표시됩니다. (앱 A6b)</p>
 
 <script>
 {
@@ -299,6 +301,8 @@ async function reconnect(){
 $('conn').addEventListener('click',async()=>{
   if(dev&&dev.gatt.connected){want=false;dev.gatt.disconnect();btnIdle();status('연결 안 됨');return;}
   want=false;
+  /* 이 페이지에서 전에 연결했던 기기가 있으면 목록 없이 바로 다시 연결 */
+  if(dev){try{want=true;await link();return;}catch(e){want=false;}}
   try{
     const d=await navigator.bluetooth.requestDevice({filters:[{namePrefix:'CT6W'},{namePrefix:'CT15R'}],optionalServices:[NUS]});
     if(d!==dev){d.addEventListener('gattserverdisconnected',lost);dev=d;}
@@ -308,6 +312,8 @@ $('conn').addEventListener('click',async()=>{
     status(e.name==='NotFoundError'?'선택 취소됨':'연결 실패 - 시계 전원과 ESP32 를 확인하고 다시 누르세요');
   }
 });
+/* 페이지를 닫거나 새로고침할 때: 연결을 끊어 ESP32 가 다시 광고하게 함 */
+window.addEventListener('pagehide',()=>{want=false;try{if(dev&&dev.gatt.connected)dev.gatt.disconnect();}catch(e){}});
 /* 다시 화면으로 돌아오면: 끊겨 있으면 다시 연결, 화면 꺼짐 방지 다시 요청 */
 document.addEventListener('visibilitychange',async()=>{
   if(document.visibilityState!=='visible')return;
