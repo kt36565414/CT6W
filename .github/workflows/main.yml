@@ -53,13 +53,16 @@ jobs:
         run: flutter build apk --release
 
       - name: APK 이름 정하기
-        run: cp build/app/outputs/flutter-apk/app-release.apk ../CT6W_Remote_${{ github.run_number }}.apk
+        run: |
+          cp build/app/outputs/flutter-apk/app-release.apk ../CT6W_Remote_${{ github.run_number }}.apk
+          # 꼬리표를 4자리로 (apk-0012): GitHub 목록이 글자 순서로 정렬되므로 최신이 맨 위에 오게
+          echo "REL_TAG=apk-$(printf '%04d' ${{ github.run_number }})" >> $GITHUB_ENV
 
       - name: Releases 에 올리기
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: android-${{ github.run_number }}
-          name: CT6W 리모컨 안드로이드 ${{ github.run_number }}
+          tag_name: ${{ env.REL_TAG }}
+          name: CMOS 리모콘 안드로이드 ${{ github.run_number }}
           body: 휴대폰에서 아래 CT6W_Remote_${{ github.run_number }}.apk 를 눌러 받아 설치하세요.
           files: CT6W_Remote_${{ github.run_number }}.apk
           make_latest: true
