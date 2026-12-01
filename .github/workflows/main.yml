@@ -38,6 +38,14 @@ jobs:
       - name: 권한과 앱 이름 넣기
         run: python3 tool/patch_android.py
 
+      - name: 고정 서명키 넣기 (새 APK 가 기존 앱 위에 업데이트 설치되도록)
+        env:
+          KS: ${{ secrets.DEBUG_KEYSTORE_B64 }}
+        run: |
+          if [ -z "$KS" ]; then echo "DEBUG_KEYSTORE_B64 비밀값이 없습니다 (Settings > Secrets and variables > Actions)"; exit 1; fi
+          mkdir -p ~/.android
+          echo "$KS" | base64 -d > ~/.android/debug.keystore
+
       - name: 패키지 받기
         run: flutter pub get
 
