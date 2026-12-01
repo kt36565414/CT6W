@@ -4,8 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <meta name="theme-color" content="#111214">
-<title>타이머 리모컨</title>
-<!-- A6 2026-11-30: CT6W(4자리)·CT15R(6자리) 자동 구분, 연결된 기기 이름으로 화면·키 코드 전환
+<title>타이머 리모컨 (CT-4D / CT-6D)</title>
+<!-- A7 2026-12-01: 이름 정리 - 4자리 계열 CT-4D (CT4D-xxx), 6자리 계열 CT-6D (CT6D-xxx)
+     이전 이름 CT6W-, CT15R- 모듈도 그대로 인식
+     A6b 2026-12-01: 다시 연결 안 되는 문제 - 페이지를 닫거나 새로고침할 때 연결을 확실히 끊음,
+     연결 버튼은 먼저 전에 연결했던 기기로 바로 접속 시도 (PC 가 연결을 잡고 있으면 목록에 안 나오므로)
+     A6 2026-11-30: CT6W(4자리)·CT15R(6자리) 자동 구분, 연결된 기기 이름으로 화면·키 코드 전환
      A5 2026-11-29: 모드 버튼 색, MUTE/AL 설정 자리로, SU SD + - / LAP 줄 교체, OK 둥글고 크게 -->
 <style>
 /*
@@ -83,14 +87,14 @@ details>div{padding-bottom:12px}
 
 <div class="top">
   <span class="dot" id="dot"></span>
-  <div style="flex:1"><h1 id="ttl">CT6W 리모컨</h1><div id="st">연결 안 됨</div></div>
+  <div style="flex:1"><h1 id="ttl">4자리타이머(CT-4D)</h1><div id="st">연결 안 됨</div></div>
   <button id="conn">연결</button>
 </div>
 
 <div class="face stale" id="face">
   <svg id="disp" viewBox="0 0 300 112" aria-label="시계 화면"></svg>
   <div class="leds" id="leds"></div>
-  <div id="msg">위쪽 <b>&nbsp;연결&nbsp;</b> 을 누르고 CT6W-xxxx 또는 CT15R-xxxx 를 고르세요</div>
+  <div id="msg">위쪽 <b>&nbsp;연결&nbsp;</b> 을 누르고 CT4D-xxx 또는 CT6D-xxx 를 고르세요</div>
 </div>
 
 <div class="main">
@@ -136,7 +140,7 @@ details>div{padding-bottom:12px}
   </div>
 </details>
 
-<p class="note">버튼은 IR 리모컨과 같은 동작을 합니다. 화면은 시계 본체에서 받은 그대로 표시됩니다. (앱 A6)</p>
+<p class="note">버튼은 IR 리모컨과 같은 동작을 합니다. 화면은 시계 본체에서 받은 그대로 표시됩니다. (앱 A7)</p>
 
 <script>
 {
@@ -145,21 +149,21 @@ const $=id=>document.getElementById(id);
 let dev=null,rxc=null,lastRx=0,want=false,buf=[],lastFrame=null,wake=null;
 
 /* ---------- 제품 프로필 ----------
- * 기기 이름 CT6W-xxxx  -> 4자리 (펌웨어 R10, ESP32 B4/B5)
- * 기기 이름 CT15R-xxxx -> 6자리 (펌웨어 R32, ESP32 B5 PRODUCT_CT15R=1)
+ * 기기 이름 CT4D-xxx (예전 CT6W-)  -> 4자리 CT-4D (CT6W 등, 펌웨어 R10)
+ * 기기 이름 CT6D-xxx (예전 CT15R-) -> 6자리 CT-6D (CT15R·CT23C·CT5C·CT5GL·FPCT5R, 펌웨어 R32)
  * seg: 자리마다 a..g 가 몇 번 비트인지.  keys: 버튼 -> IR 코드 (null = 숨김) */
 const C6={a:5,b:6,c:0,d:1,e:2,f:4,g:3};
 const TT={c:0,d:1,e:2,b:3,a:4,f:5,g:6};        /* CT15R T 자리 (시 십, 분 십, 초 십) */
 const UU={b:1,a:2,f:3,g:4,c:5,d:6,e:7};        /* CT15R U 자리 (시 일, 분 일, 초 일) */
 const PROF={
-  CT6W:{name:'CT6W',w:300,xs:[8,72,170,234],order:[1,0,3,2],seg:[C6,C6,C6,C6],
+  CT4D:{name:'CT4D',title:'4자리타이머(CT-4D)',w:300,xs:[8,72,170,234],order:[1,0,3,2],seg:[C6,C6,C6,C6],
     colons:[[150,40,0,0x80],[146,76,3,0x80]],
     leds:[['F3',5,0x80],['F4',1,0x80],['BT',4,0x80]],
     keys:{ok:0x10,rst:0x01,F1:0x41,F2:0x42,F3:0x47,F4:0x5B,F5:0x54,F6:0x55,F7:0x56,F8:0x57,F9:0x50,F10:0x51,F11:0x52,F12:0x53,F0:0x0D,clk:0x43,
       set:0x16,shift:0x44,up:0x13,left:0x11,right:0x12,down:0x14,exit:0x15,mute:0x0C,al:0x4C,
       n1:0x02,n2:0x03,n3:0x04,n4:0x05,n5:0x06,n6:0x07,n7:0x08,n8:0x09,n9:0x0A,n0:0x0B,
       su:0x48,sd:0x49,plus:0x4A,minus:0x4B,lap:0x40,lap1:0x4E,lap2:0x4F,reca:0x0F,pwr:0x00},time:true},
-  CT15R:{name:'CT15R',w:440,xs:[8,72,166,230,324,388],order:[5,4,3,2,1,0],seg:[TT,UU,TT,UU,TT,UU],
+  CT6D:{name:'CT6D',title:'6자리타이머(CT-6D)',w:440,xs:[8,72,166,230,324,388],order:[5,4,3,2,1,0],seg:[TT,UU,TT,UU,TT,UU],
     colons:[[150,40,3,0x80],[146,76,3,0x80],[308,40,3,0x80],[304,76,3,0x80]],
     leds:[['PM',5,0x80],['F3',1,0x80],['F4',4,0x01],['MUTE',0,0x01],['RTIM',2,0x01],['BT',-1,0]],
     keys:{ok:0x02,rst:0x00,F1:0x47,F2:0x1A,F3:0x46,F4:0x16,F5:0x5A,F6:0x4B,F7:0x4C,F8:0x4E,F9:0x4F,F10:0x50,F11:0x51,F12:null,F0:0x0F,clk:0x0B,
@@ -167,8 +171,8 @@ const PROF={
       n1:0x07,n2:0x09,n3:0x1D,n4:0x1F,n5:0x19,n6:0x1B,n7:0x11,n8:0x17,n9:0x5D,n0:0x4D,
       su:0x04,sd:0x03,plus:0x0E,minus:0x0C,lap:0x10,lap1:null,lap2:null,reca:0x44,pwr:0x13},time:false}
 };
-let P=PROF.CT6W;
-const profOf=n=>(n||'').startsWith('CT15R')?PROF.CT15R:PROF.CT6W;
+let P=PROF.CT4D;
+const profOf=n=>/^CT(6D|15R)/.test(n||'')?PROF.CT6D:PROF.CT4D;
 
 /* ---------- 7세그먼트 그리기 ---------- */
 const H=(y)=>`M10,${y}L15,${y-5}L45,${y-5}L50,${y}L45,${y+5}L15,${y+5}Z`;
@@ -185,8 +189,8 @@ function setProfile(p){
   $('leds').innerHTML=p.leds.map(([n],i)=>n==='BT'?`<span>${BT}</span>`:`<span><i id="L${i}"></i>${n}</span>`).join('');
   document.querySelectorAll('button[data-id]').forEach(b=>b.classList.toggle('hide',p.keys[b.dataset.id]==null));
   $('bTime').classList.toggle('hide',!p.time);
-  $('ttl').textContent=p.name+' 리모컨';
-  document.title=p.name+' 리모컨';
+  $('ttl').textContent=p.title;
+  document.title=p.title;
   try{localStorage.setItem('prof',p.name);}catch(e){}
   draw(lastFrame||[0,0,0,0,0,0]);
 }
@@ -299,8 +303,10 @@ async function reconnect(){
 $('conn').addEventListener('click',async()=>{
   if(dev&&dev.gatt.connected){want=false;dev.gatt.disconnect();btnIdle();status('연결 안 됨');return;}
   want=false;
+  /* 이 페이지에서 전에 연결했던 기기가 있으면 목록 없이 바로 다시 연결 */
+  if(dev){try{want=true;await link();return;}catch(e){want=false;}}
   try{
-    const d=await navigator.bluetooth.requestDevice({filters:[{namePrefix:'CT6W'},{namePrefix:'CT15R'}],optionalServices:[NUS]});
+    const d=await navigator.bluetooth.requestDevice({filters:[{namePrefix:'CT4D'},{namePrefix:'CT6D'},{namePrefix:'CT6W'},{namePrefix:'CT15R'}],optionalServices:[NUS]});
     if(d!==dev){d.addEventListener('gattserverdisconnected',lost);dev=d;}
     want=true;await link();
   }catch(e){
@@ -308,17 +314,19 @@ $('conn').addEventListener('click',async()=>{
     status(e.name==='NotFoundError'?'선택 취소됨':'연결 실패 - 시계 전원과 ESP32 를 확인하고 다시 누르세요');
   }
 });
+/* 페이지를 닫거나 새로고침할 때: 연결을 끊어 ESP32 가 다시 광고하게 함 */
+window.addEventListener('pagehide',()=>{want=false;try{if(dev&&dev.gatt.connected)dev.gatt.disconnect();}catch(e){}});
 /* 다시 화면으로 돌아오면: 끊겨 있으면 다시 연결, 화면 꺼짐 방지 다시 요청 */
 document.addEventListener('visibilitychange',async()=>{
   if(document.visibilityState!=='visible')return;
   if(want&&dev&&!dev.gatt.connected)reconnect();
   if(rxc&&navigator.wakeLock){try{wake=await navigator.wakeLock.request('screen');}catch(e){}}
 });
-/* 홈 화면 아이콘으로 다시 열었을 때: 전에 허락한 CT6W/CT15R 이 있으면 자동 연결 (지원하는 크롬만) */
+/* 홈 화면 아이콘으로 다시 열었을 때: 전에 허락한 CT4D/CT6D 가 있으면 자동 연결 (지원하는 크롬만) */
 async function autoStart(){
   if(!navigator.bluetooth||!navigator.bluetooth.getDevices)return;
   try{
-    const d=(await navigator.bluetooth.getDevices()).find(x=>/^CT(6W|15R)/.test(x.name||''));
+    const d=(await navigator.bluetooth.getDevices()).find(x=>/^CT(4D|6D|6W|15R)/.test(x.name||''));
     if(!d)return;
     dev=d;dev.addEventListener('gattserverdisconnected',lost);
     want=true;status('자동 연결 중…','wait');
@@ -338,7 +346,7 @@ setInterval(()=>{
 
 /* ---------- 시작 ---------- */
 let saved=null;try{saved=localStorage.getItem('prof');}catch(e){}
-setProfile(PROF[saved]||PROF.CT6W);setBtns(false);
+setProfile(saved==='CT6D'||saved==='CT15R'?PROF.CT6D:PROF.CT4D);setBtns(false);
 autoStart();
 if(!navigator.bluetooth){
   const ua=navigator.userAgent;
