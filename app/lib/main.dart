@@ -1,4 +1,6 @@
-// 타이머 리모컨 Flutter 앱 F3 (2026-12-01) - 웹 앱 A6b 와 같은 화면/동작
+// 타이머 리모컨 Flutter 앱 F4 (2026-12-01) - 웹 앱 A7 과 같은 화면/동작
+//   F4: 이름 정리. 4자리 계열 CT-4D (기기 CT4D-xxx, 예전 CT6W-), 6자리 계열 CT-6D (기기 CT6D-xxx, 예전 CT15R-)
+//       CT-6D = CT15R·CT23C·CT5C·CT5GL·FPCT5R 공용 (펌웨어 R32)
 //   F3: CT6W(4자리) / CT15R(6자리) 자동 구분. 기기 이름 CT15R-xxxx 면 6자리 화면과 CT15R 키 코드.
 //   F2: F1 빌드 오류 수정
 //
@@ -27,8 +29,8 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 const kNus = '6e400001-b5a3-f393-e0a9-e50e24dcca9e';
 const kRx = '6e400002-b5a3-f393-e0a9-e50e24dcca9e'; // 휴대폰 -> 시계 (쓰기)
 const kTx = '6e400003-b5a3-f393-e0a9-e50e24dcca9e'; // 시계 -> 휴대폰 (알림)
-const kPrefixes = ['CT6W', 'CT15R'];
-const kAppVersion = 'F3';
+const kPrefixes = ['CT4D', 'CT6D', 'CT6W', 'CT15R'];
+const kAppVersion = 'F4';
 
 // ---------------------------------------------------------------- 제품 프로필
 // seg: 자리마다 [a,b,c,d,e,f,g] 비트 번호.  keys: 버튼 -> IR 코드 (null = 버튼 숨김)
@@ -47,9 +49,10 @@ class Prof {
   final List<(String, int, int)> leds; // 이름, 바이트(-1 = 앱 연결 상태), 마스크
   final Map<String, int?> keys;
   final bool time;
+  String get title => name == 'CT6D' ? '6자리타이머(CT-6D)' : '4자리타이머(CT-4D)';
 }
 
-const pCT6W = Prof('CT6W', 300.0, [8.0, 72.0, 170.0, 234.0], [1, 0, 3, 2], [_c6, _c6, _c6, _c6],
+const pCT4D = Prof('CT4D', 300.0, [8.0, 72.0, 170.0, 234.0], [1, 0, 3, 2], [_c6, _c6, _c6, _c6],
     [(150.0, 40.0, 0, 0x80), (146.0, 76.0, 3, 0x80)], [('F3', 5, 0x80), ('F4', 1, 0x80), ('BT', 4, 0x80)], {
   'ok': 0x10, 'rst': 0x01, 'F1': 0x41, 'F2': 0x42, 'F3': 0x47, 'F4': 0x5B, 'F5': 0x54, 'F6': 0x55,
   'F7': 0x56, 'F8': 0x57, 'F9': 0x50, 'F10': 0x51, 'F11': 0x52, 'F12': 0x53, 'F0': 0x0D, 'clk': 0x43,
@@ -59,7 +62,7 @@ const pCT6W = Prof('CT6W', 300.0, [8.0, 72.0, 170.0, 234.0], [1, 0, 3, 2], [_c6,
   'su': 0x48, 'sd': 0x49, 'plus': 0x4A, 'minus': 0x4B, 'lap': 0x40, 'lap1': 0x4E, 'lap2': 0x4F, 'reca': 0x0F, 'pwr': 0x00,
 }, true);
 
-const pCT15R = Prof('CT15R', 440.0, [8.0, 72.0, 166.0, 230.0, 324.0, 388.0], [5, 4, 3, 2, 1, 0], [_tt, _uu, _tt, _uu, _tt, _uu],
+const pCT6D = Prof('CT6D', 440.0, [8.0, 72.0, 166.0, 230.0, 324.0, 388.0], [5, 4, 3, 2, 1, 0], [_tt, _uu, _tt, _uu, _tt, _uu],
     [(150.0, 40.0, 3, 0x80), (146.0, 76.0, 3, 0x80), (308.0, 40.0, 3, 0x80), (304.0, 76.0, 3, 0x80)],
     [('PM', 5, 0x80), ('F3', 1, 0x80), ('F4', 4, 0x01), ('MUTE', 0, 0x01), ('RTIM', 2, 0x01), ('BT', -1, 0)], {
   'ok': 0x02, 'rst': 0x00, 'F1': 0x47, 'F2': 0x1A, 'F3': 0x46, 'F4': 0x16, 'F5': 0x5A, 'F6': 0x4B,
@@ -70,7 +73,7 @@ const pCT15R = Prof('CT15R', 440.0, [8.0, 72.0, 166.0, 230.0, 324.0, 388.0], [5,
   'su': 0x04, 'sd': 0x03, 'plus': 0x0E, 'minus': 0x0C, 'lap': 0x10, 'lap1': null, 'lap2': null, 'reca': 0x44, 'pwr': 0x13,
 }, false);
 
-Prof profOf(String? n) => (n ?? '').startsWith('CT15R') ? pCT15R : pCT6W;
+Prof profOf(String? n) => RegExp(r'^CT(6D|15R)').hasMatch(n ?? '') ? pCT6D : pCT4D;
 
 // 색
 const cBody = Color(0xFF17181B);
@@ -138,7 +141,7 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
   Timer? _ping, _tick;
   bool _pwrArm = false;
   Timer? _pwrTimer;
-  Prof _p = pCT6W;
+  Prof _p = pCT4D;
 
   bool get _connected => _link == Link.connected && _rx != null;
   bool get _stale => !_connected || DateTime.now().difference(_lastRx).inMilliseconds > 2500;
@@ -154,7 +157,8 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
       if (mounted) setState(() {}); // 신호 끊김 표시 갱신
     });
     SharedPreferences.getInstance().then((pr) {
-      if (mounted && pr.getString('prof') == 'CT15R') setState(() => _p = pCT15R);
+      final v = pr.getString('prof');
+      if (mounted && (v == 'CT6D' || v == 'CT15R')) setState(() => _p = pCT6D);
     });
     WidgetsBinding.instance.addPostFrameCallback((_) => _start(auto: true));
   }
@@ -211,7 +215,7 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
     return true;
   }
 
-  // 찾기: 4초 동안 CT6W-xxxx 를 모음
+  // 찾기: 4초 동안 CT4D-/CT6D- (예전 CT6W-/CT15R-) 를 모음
   Future<List<BleDevice>> _scan() async {
     final found = <String, BleDevice>{};
     _scanSub?.cancel();
@@ -244,7 +248,7 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
       _setStatus('시계 찾는 중…', Link.scanning);
       final list = await _scan();
       if (list.isEmpty) {
-        _setStatus('CT6W / CT15R 를 찾지 못했습니다 (시계 어댑터 전원 확인)', Link.idle);
+        _setStatus('타이머를 찾지 못했습니다 (시계 어댑터 전원 확인)', Link.idle);
         return;
       }
       final prefs = await SharedPreferences.getInstance();
@@ -532,7 +536,7 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
       const SizedBox(width: 10),
       Expanded(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('${_p.name} 리모컨', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+          Text(_p.title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
           Text(_status, style: const TextStyle(fontSize: 14, color: cDim)),
         ]),
       ),
@@ -579,7 +583,7 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
           Padding(
             padding: const EdgeInsets.all(12),
             child: Text(
-              _connected ? '시계에서 화면 신호가 오지 않습니다 (어댑터 전원 확인)' : '위쪽 연결을 누르고 CT6W 또는 CT15R 을 고르세요',
+              _connected ? '시계에서 화면 신호가 오지 않습니다 (어댑터 전원 확인)' : '위쪽 연결을 누르고 CT4D 또는 CT6D 를 고르세요',
               textAlign: TextAlign.center,
               style: const TextStyle(color: cDim, fontSize: 15),
             ),
