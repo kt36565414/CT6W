@@ -1,4 +1,5 @@
-// 타이머 리모컨 Flutter 앱 F4 (2026-12-01) - 웹 앱 A7 과 같은 화면/동작
+// 타이머 리모컨 Flutter 앱 F5 (2026-12-01) - 웹 앱 A8 과 같은 화면/동작
+//   F5: 맨 아래 안내문에 공용 모델 표시 (CT-6D: CT15R · CT23C · CT5C · CT5GL · FPCT5R 공용)
 //   F4: 이름 정리. 4자리 계열 CT-4D (기기 CT4D-xxx, 예전 CT6W-), 6자리 계열 CT-6D (기기 CT6D-xxx, 예전 CT15R-)
 //       CT-6D = CT15R·CT23C·CT5C·CT5GL·FPCT5R 공용 (펌웨어 R32)
 //   F3: CT6W(4자리) / CT15R(6자리) 자동 구분. 기기 이름 CT15R-xxxx 면 6자리 화면과 CT15R 키 코드.
@@ -30,7 +31,7 @@ const kNus = '6e400001-b5a3-f393-e0a9-e50e24dcca9e';
 const kRx = '6e400002-b5a3-f393-e0a9-e50e24dcca9e'; // 휴대폰 -> 시계 (쓰기)
 const kTx = '6e400003-b5a3-f393-e0a9-e50e24dcca9e'; // 시계 -> 휴대폰 (알림)
 const kPrefixes = ['CT4D', 'CT6D', 'CT6W', 'CT15R'];
-const kAppVersion = 'F4';
+const kAppVersion = 'F5';
 
 // ---------------------------------------------------------------- 제품 프로필
 // seg: 자리마다 [a,b,c,d,e,f,g] 비트 번호.  keys: 버튼 -> IR 코드 (null = 버튼 숨김)
@@ -50,6 +51,7 @@ class Prof {
   final Map<String, int?> keys;
   final bool time;
   String get title => name == 'CT6D' ? '6자리타이머(CT-6D)' : '4자리타이머(CT-4D)';
+  String get models => name == 'CT6D' ? 'CT15R · CT23C · CT5C · CT5GL · FPCT5R 공용 ' : '';
 }
 
 const pCT4D = Prof('CT4D', 300.0, [8.0, 72.0, 170.0, 234.0], [1, 0, 3, 2], [_c6, _c6, _c6, _c6],
@@ -514,8 +516,8 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
                   ]),
                 ]),
                 const SizedBox(height: 14),
-                const Text('버튼은 IR 리모컨과 같은 동작을 합니다. 화면은 시계 본체에서 받은 그대로 표시됩니다. (앱 $kAppVersion)',
-                    style: TextStyle(fontSize: 13, color: cDim)),
+                Text('버튼은 IR 리모컨과 같은 동작을 합니다. 화면은 시계 본체에서 받은 그대로 표시됩니다.\n${_p.models}(앱 $kAppVersion)',
+                    style: const TextStyle(fontSize: 13, color: cDim)),
               ],
             ),
           ),
