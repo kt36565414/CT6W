@@ -1,3 +1,5 @@
+// F7 (2026-12-02): ZT 4자리 계열 추가 - 기기 이름 ZT4D-xxx (ESP32 B8) -> 4자리타이머(ZT-4D),
+//     ZT3AC · ZH65C 공용 (펌웨어 ZT3AC R07). 숫자·버튼은 CT-4D 와 같고 표시 LED 자리만 다름.
 // 타이머 리모컨 Flutter 앱 F6 (2026-12-01) - 웹 앱 A9 + 근처 자동 연결, ESP32 B7 과 함께
 //   F6: 연결 잠금(비밀번호) · 타이머 이름 · 길게 누르기 반복 · 큰 화면 · 프리셋 이름(F5~F9 길게)
 //       · 근처 오면 자동 연결(앱이 켜져 있는 동안) · 다른 타이머로 바꾸기
@@ -33,8 +35,8 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 const kNus = '6e400001-b5a3-f393-e0a9-e50e24dcca9e';
 const kRx = '6e400002-b5a3-f393-e0a9-e50e24dcca9e'; // 휴대폰 -> 시계 (쓰기)
 const kTx = '6e400003-b5a3-f393-e0a9-e50e24dcca9e'; // 시계 -> 휴대폰 (알림)
-const kPrefixes = ['CT4D', 'CT6D', 'CT6W', 'CT15R'];
-const kAppVersion = 'F6';
+const kPrefixes = ['CT4D', 'CT6D', 'CT6W', 'CT15R', 'ZT4D'];
+const kAppVersion = 'F7';
 const kRepeat = {'up', 'down', 'left', 'right', 'plus', 'minus', 'su', 'sd'};
 const kPreset = {'F5', 'F6', 'F7', 'F8', 'F9'};
 
@@ -55,12 +57,26 @@ class Prof {
   final List<(String, int, int)> leds; // 이름, 바이트(-1 = 앱 연결 상태), 마스크
   final Map<String, int?> keys;
   final bool time;
-  String get title => name == 'CT6D' ? '6자리타이머(CT-6D)' : '4자리타이머(CT-4D)';
-  String get models => name == 'CT6D' ? 'CT15R · CT23C · CT5C · CT5GL · FPCT5R 공용 ' : '';
+  String get title => name == 'CT6D' ? '6자리타이머(CT-6D)' : name == 'ZT4D' ? '4자리타이머(ZT-4D)' : '4자리타이머(CT-4D)';
+  String get models => name == 'CT6D'
+      ? 'CT15R · CT23C · CT5C · CT5GL · FPCT5R 공용 '
+      : name == 'ZT4D' ? 'ZT3AC · ZH65C 공용 ' : '';
 }
 
 const pCT4D = Prof('CT4D', 300.0, [8.0, 72.0, 170.0, 234.0], [1, 0, 3, 2], [_c6, _c6, _c6, _c6],
     [(150.0, 40.0, 0, 0x80), (146.0, 76.0, 3, 0x80)], [('F3', 5, 0x80), ('F4', 1, 0x80), ('BT', 4, 0x80)], {
+  'ok': 0x10, 'rst': 0x01, 'F1': 0x41, 'F2': 0x42, 'F3': 0x47, 'F4': 0x5B, 'F5': 0x54, 'F6': 0x55,
+  'F7': 0x56, 'F8': 0x57, 'F9': 0x50, 'F10': 0x51, 'F11': 0x52, 'F12': 0x53, 'F0': 0x0D, 'clk': 0x43,
+  'set': 0x16, 'shift': 0x44, 'up': 0x13, 'left': 0x11, 'right': 0x12, 'down': 0x14,
+  'exit': 0x15, 'mute': 0x0C, 'al': 0x4C,
+  'n1': 0x02, 'n2': 0x03, 'n3': 0x04, 'n4': 0x05, 'n5': 0x06, 'n6': 0x07, 'n7': 0x08, 'n8': 0x09, 'n9': 0x0A, 'n0': 0x0B,
+  'su': 0x48, 'sd': 0x49, 'plus': 0x4A, 'minus': 0x4B, 'lap': 0x40, 'lap1': 0x4E, 'lap2': 0x4F, 'reca': 0x0F, 'pwr': 0x00,
+}, true);
+
+// F7: ZT3AC · ZH65C (콜론 b2.7, MUTE b0.7, AM/F4 b1.7, PM b3.7, READY b5.7, 동기 LD7 b4.7)
+const pZT4D = Prof('ZT4D', 300.0, [8.0, 72.0, 170.0, 234.0], [1, 0, 3, 2], [_c6, _c6, _c6, _c6],
+    [(150.0, 40.0, 2, 0x80), (146.0, 76.0, 2, 0x80)],
+    [('MUTE', 0, 0x80), ('AM/F4', 1, 0x80), ('PM', 3, 0x80), ('READY', 5, 0x80), ('BT', 4, 0x80)], {
   'ok': 0x10, 'rst': 0x01, 'F1': 0x41, 'F2': 0x42, 'F3': 0x47, 'F4': 0x5B, 'F5': 0x54, 'F6': 0x55,
   'F7': 0x56, 'F8': 0x57, 'F9': 0x50, 'F10': 0x51, 'F11': 0x52, 'F12': 0x53, 'F0': 0x0D, 'clk': 0x43,
   'set': 0x16, 'shift': 0x44, 'up': 0x13, 'left': 0x11, 'right': 0x12, 'down': 0x14,
@@ -80,7 +96,9 @@ const pCT6D = Prof('CT6D', 440.0, [8.0, 72.0, 166.0, 230.0, 324.0, 388.0], [5, 4
   'su': 0x04, 'sd': 0x03, 'plus': 0x0E, 'minus': 0x0C, 'lap': 0x10, 'lap1': null, 'lap2': null, 'reca': 0x44, 'pwr': 0x13,
 }, true); // F6: R33 부터 시각 맞추기
 
-Prof profOf(String? n) => RegExp(r'^CT(6D|15R)').hasMatch(n ?? '') ? pCT6D : pCT4D;
+Prof profOf(String? n) => RegExp(r'^CT(6D|15R)').hasMatch(n ?? '')
+    ? pCT6D
+    : (n ?? '').startsWith('ZT4D') ? pZT4D : pCT4D;
 
 // 색
 const cBody = Color(0xFF17181B);
@@ -177,6 +195,7 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
       if (!mounted) return;
       setState(() {
         if (v == 'CT6D' || v == 'CT15R') _p = pCT6D;
+        if (v == 'ZT4D') _p = pZT4D;
         _autoOn = pr.getBool('autoOn') ?? true;
       });
       _loadPresets();
@@ -927,7 +946,7 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
           Padding(
             padding: const EdgeInsets.all(12),
             child: Text(
-              _connected ? '시계에서 화면 신호가 오지 않습니다 (어댑터 전원 확인)' : '위쪽 연결을 누르고 CT4D 또는 CT6D 를 고르세요',
+              _connected ? '시계에서 화면 신호가 오지 않습니다 (어댑터 전원 확인)' : '위쪽 연결을 누르고 CT4D · CT6D · ZT4D 를 고르세요',
               textAlign: TextAlign.center,
               style: const TextStyle(color: cDim, fontSize: 15),
             ),
