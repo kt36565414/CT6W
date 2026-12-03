@@ -4,8 +4,25 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <meta name="theme-color" content="#111214">
-<title>타이머 리모컨</title>
-<!-- A6b 2026-12-01: 다시 연결 안 되는 문제 - 페이지를 닫거나 새로고침할 때 연결을 확실히 끊음,
+<title>타이머 리모컨 (CT-4D / CT-6D / ZT-4D / ZT8AC)</title>
+<!-- A11 2026-12-03: ZT8AC 추가 - 기기 이름 ZT8D-xxx (ESP32 B9) -> 4자리타이머(ZT8AC), 펌웨어 ZT8AC R93 이상.
+     화면 = LED 드라이버 48채널 (b0=채널0~7 ... b5=40~47). 숫자 b4 b5 : b2 b3 (CT-4D 와 같은 세그먼트 비트)
+     콜론 b2.7, AM b4.7, PM b5.7, READY b1.5, 부저 b1.4, 반복 b1.2, GPS/RTIM 동기 b1.3
+     버튼 코드 = CT-6D 와 같음 + F12 52, LAP1 23, LAP2 41 -->
+<!-- A10 2026-12-02: ZT 4자리 계열 추가 - 기기 이름 ZT4D-xxx (ESP32 B8) -> 4자리타이머(ZT-4D)
+     ZT3AC · ZH65C 공용 (펌웨어 ZT3AC R07 이상). 숫자 배치·버튼 코드는 CT-4D 와 같고
+     표시 LED 자리만 다름: 콜론 b2.7, AM/F4 b1.7, PM b3.7, MUTE b0.7, READY b5.7, 동기(LD7) b4.7 -->
+<!-- A9 2026-12-01: ESP32 B7 와 함께
+     - 연결 잠금: 비밀번호를 정한 타이머는 비밀번호를 맞춰야 버튼 동작 (화면 보기는 가능)
+     - 타이머 이름: CT6D-D9E2 대신 "1번 링" 처럼 이름 붙이기 (ESP32 에 저장)
+     - 길게 누르기: ▲▼◀▶ ＋－ SU SD 를 누르고 있으면 계속 반복
+     - 큰 화면: 숫자만 화면 가득 (모니터 미러링용), 화면을 누르면 돌아옴
+     - 프리셋 이름: F5~F9 를 길게 누르면 이름 붙이기 (이 휴대폰에만 저장)
+     - CT-6D 도 휴대폰 시각으로 시계 맞추기 (펌웨어 R33 이상)
+     A8 2026-12-01: 맨 아래 안내문에 공용 모델 표시 (CT-6D: CT15R · CT23C · CT5C · CT5GL · FPCT5R 공용)
+     A7 2026-12-01: 이름 정리 - 4자리 계열 CT-4D (CT4D-xxx), 6자리 계열 CT-6D (CT6D-xxx)
+     이전 이름 CT6W-, CT15R- 모듈도 그대로 인식
+     A6b 2026-12-01: 다시 연결 안 되는 문제 - 페이지를 닫거나 새로고침할 때 연결을 확실히 끊음,
      연결 버튼은 먼저 전에 연결했던 기기로 바로 접속 시도 (PC 가 연결을 잡고 있으면 목록에 안 나오므로)
      A6 2026-11-30: CT6W(4자리)·CT15R(6자리) 자동 구분, 연결된 기기 이름으로 화면·키 코드 전환
      A5 2026-11-29: 모드 버튼 색, MUTE/AL 설정 자리로, SU SD + - / LAP 줄 교체, OK 둥글고 크게 -->
@@ -77,6 +94,25 @@ details>div{padding-bottom:12px}
 #bPWR.arm{background:#b8322a}
 .note{font-size:13px;color:var(--dim);margin:14px 2px 0}
 #help{display:none;background:#3a2a10;color:#ffd99a;border-radius:12px;padding:12px;font-size:14px;margin-bottom:10px}
+/* A9 */
+.mode small{display:block;font-size:11px;font-weight:500;line-height:1.1;margin-top:1px;opacity:.9;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mode.named{font-size:15px;line-height:1.1}
+#lock{display:none;font-size:13px;margin-left:4px}
+.tools{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+#modal{position:fixed;inset:0;background:#000b;display:none;align-items:center;justify-content:center;z-index:20;padding:20px}
+#modal.show{display:flex}
+#modal .box{background:var(--panel);border-radius:16px;padding:18px;width:100%;max-width:360px}
+#modal h3{margin:0 0 6px;font-size:17px}
+#modal p{margin:0 0 12px;color:var(--dim);font-size:14px}
+#modal input{width:100%;font:inherit;font-size:22px;padding:10px 12px;border-radius:10px;border:1px solid #444;background:#111;color:var(--ink);text-align:center;letter-spacing:4px}
+#modal .row{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px}
+#modal .ok{background:#2b5cff;font-weight:600}
+body.big{max-width:none;padding:0;overflow:hidden}
+body.big>*:not(#face):not(#modal){display:none!important}
+body.big #face{position:fixed;inset:0;border-radius:0;display:flex;flex-direction:column;justify-content:center;padding:4vmin;cursor:pointer}
+body.big #disp{max-height:78vh}
+body.big .leds{font-size:2.4vmin;gap:4vmin}
+body.big .leds i{width:2vmin;height:2vmin}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -85,14 +121,14 @@ details>div{padding-bottom:12px}
 
 <div class="top">
   <span class="dot" id="dot"></span>
-  <div style="flex:1"><h1 id="ttl">CT6W 리모컨</h1><div id="st">연결 안 됨</div></div>
+  <div style="flex:1"><h1 id="ttl">4자리타이머(CT-4D)</h1><div><span id="st">연결 안 됨</span><span id="lock"></span></div></div>
   <button id="conn">연결</button>
 </div>
 
 <div class="face stale" id="face">
   <svg id="disp" viewBox="0 0 300 112" aria-label="시계 화면"></svg>
   <div class="leds" id="leds"></div>
-  <div id="msg">위쪽 <b>&nbsp;연결&nbsp;</b> 을 누르고 CT6W-xxxx 또는 CT15R-xxxx 를 고르세요</div>
+  <div id="msg">위쪽 <b>&nbsp;연결&nbsp;</b> 을 누르고 타이머(CT4D · CT6D · ZT4D · ZT8D)를 고르세요</div>
 </div>
 
 <div class="main">
@@ -118,6 +154,11 @@ details>div{padding-bottom:12px}
   <div class="side"><button data-id="exit">EXIT</button><button data-id="mute">MUTE</button><button data-id="al">AL</button></div>
 </div>
 
+<div class="tools">
+  <button id="bBig">큰 화면</button>
+  <button id="bSet">리모컨 설정</button>
+</div>
+
 <details>
   <summary>숫자 입력</summary>
   <div class="g5">
@@ -138,7 +179,13 @@ details>div{padding-bottom:12px}
   </div>
 </details>
 
-<p class="note">버튼은 IR 리모컨과 같은 동작을 합니다. 화면은 시계 본체에서 받은 그대로 표시됩니다. (앱 A6b)</p>
+<div id="modal" role="dialog" aria-modal="true"><div class="box">
+  <h3 id="mTitle"></h3><p id="mText"></p>
+  <input id="mIn" autocomplete="off">
+  <div class="row"><button id="mNo">취소</button><button id="mYes" class="ok">확인</button></div>
+</div></div>
+
+<p class="note">버튼은 IR 리모컨과 같은 동작을 합니다. 화면은 시계 본체에서 받은 그대로 표시됩니다.<br><span id="models"></span>(앱 A9)</p>
 
 <script>
 {
@@ -147,30 +194,39 @@ const $=id=>document.getElementById(id);
 let dev=null,rxc=null,lastRx=0,want=false,buf=[],lastFrame=null,wake=null;
 
 /* ---------- 제품 프로필 ----------
- * 기기 이름 CT6W-xxxx  -> 4자리 (펌웨어 R10, ESP32 B4/B5)
- * 기기 이름 CT15R-xxxx -> 6자리 (펌웨어 R32, ESP32 B5 PRODUCT_CT15R=1)
+ * 기기 이름 CT4D-xxx (예전 CT6W-)  -> 4자리 CT-4D (CT6W 등, 펌웨어 R10)
+ * 기기 이름 ZT4D-xxx              -> 4자리 ZT-4D (ZT3AC·ZH65C, 펌웨어 ZT3AC R07)
+ * 기기 이름 CT6D-xxx (예전 CT15R-) -> 6자리 CT-6D (CT15R·CT23C·CT5C·CT5GL·FPCT5R, 펌웨어 R32)
  * seg: 자리마다 a..g 가 몇 번 비트인지.  keys: 버튼 -> IR 코드 (null = 숨김) */
 const C6={a:5,b:6,c:0,d:1,e:2,f:4,g:3};
 const TT={c:0,d:1,e:2,b:3,a:4,f:5,g:6};        /* CT15R T 자리 (시 십, 분 십, 초 십) */
 const UU={b:1,a:2,f:3,g:4,c:5,d:6,e:7};        /* CT15R U 자리 (시 일, 분 일, 초 일) */
 const PROF={
-  CT6W:{name:'CT6W',w:300,xs:[8,72,170,234],order:[1,0,3,2],seg:[C6,C6,C6,C6],
+  CT4D:{name:'CT4D',title:'4자리타이머(CT-4D)',w:300,xs:[8,72,170,234],order:[1,0,3,2],seg:[C6,C6,C6,C6],
     colons:[[150,40,0,0x80],[146,76,3,0x80]],
     leds:[['F3',5,0x80],['F4',1,0x80],['BT',4,0x80]],
     keys:{ok:0x10,rst:0x01,F1:0x41,F2:0x42,F3:0x47,F4:0x5B,F5:0x54,F6:0x55,F7:0x56,F8:0x57,F9:0x50,F10:0x51,F11:0x52,F12:0x53,F0:0x0D,clk:0x43,
       set:0x16,shift:0x44,up:0x13,left:0x11,right:0x12,down:0x14,exit:0x15,mute:0x0C,al:0x4C,
       n1:0x02,n2:0x03,n3:0x04,n4:0x05,n5:0x06,n6:0x07,n7:0x08,n8:0x09,n9:0x0A,n0:0x0B,
       su:0x48,sd:0x49,plus:0x4A,minus:0x4B,lap:0x40,lap1:0x4E,lap2:0x4F,reca:0x0F,pwr:0x00},time:true},
-  CT15R:{name:'CT15R',w:440,xs:[8,72,166,230,324,388],order:[5,4,3,2,1,0],seg:[TT,UU,TT,UU,TT,UU],
+  CT6D:{name:'CT6D',title:'6자리타이머(CT-6D)',models:'CT15R · CT23C · CT5C · CT5GL · FPCT5R 공용 ',w:440,xs:[8,72,166,230,324,388],order:[5,4,3,2,1,0],seg:[TT,UU,TT,UU,TT,UU],
     colons:[[150,40,3,0x80],[146,76,3,0x80],[308,40,3,0x80],[304,76,3,0x80]],
     leds:[['PM',5,0x80],['F3',1,0x80],['F4',4,0x01],['MUTE',0,0x01],['RTIM',2,0x01],['BT',-1,0]],
     keys:{ok:0x02,rst:0x00,F1:0x47,F2:0x1A,F3:0x46,F4:0x16,F5:0x5A,F6:0x4B,F7:0x4C,F8:0x4E,F9:0x4F,F10:0x50,F11:0x51,F12:null,F0:0x0F,clk:0x0B,
       set:0x0D,shift:0x15,up:0x0A,left:0x48,right:0x49,down:0x08,exit:0x14,mute:0x53,al:0x22,
       n1:0x07,n2:0x09,n3:0x1D,n4:0x1F,n5:0x19,n6:0x1B,n7:0x11,n8:0x17,n9:0x5D,n0:0x4D,
-      su:0x04,sd:0x03,plus:0x0E,minus:0x0C,lap:0x10,lap1:null,lap2:null,reca:0x44,pwr:0x13},time:false}
+      su:0x04,sd:0x03,plus:0x0E,minus:0x0C,lap:0x10,lap1:null,lap2:null,reca:0x44,pwr:0x13},time:true}
 };
-let P=PROF.CT6W;
-const profOf=n=>(n||'').startsWith('CT15R')?PROF.CT15R:PROF.CT6W;
+PROF.ZT4D=Object.assign({},PROF.CT4D,{name:'ZT4D',title:'4자리타이머(ZT-4D)',models:'ZT3AC · ZH65C 공용 ',
+  colons:[[150,40,2,0x80],[146,76,2,0x80]],
+  leds:[['MUTE',0,0x80],['AM/F4',1,0x80],['PM',3,0x80],['READY',5,0x80],['BT',4,0x80]]});
+PROF.ZT8D=Object.assign({},PROF.CT6D,{name:'ZT8D',title:'4자리타이머(ZT8AC)',models:'ZT8AC ',
+  w:300,xs:[8,72,170,234],order:[4,5,2,3],seg:[C6,C6,C6,C6],
+  colons:[[150,40,2,0x80],[146,76,2,0x80]],
+  leds:[['AM',4,0x80],['PM',5,0x80],['READY',1,0x20],['부저',1,0x10],['반복',1,0x04],['GPS',1,0x08],['BT',-1,0]],
+  keys:Object.assign({},PROF.CT6D.keys,{F12:0x52,lap1:0x23,lap2:0x41})});
+let P=PROF.CT4D;
+const profOf=n=>/^CT(6D|15R)/.test(n||'')?PROF.CT6D:/^ZT4D/.test(n||'')?PROF.ZT4D:/^ZT8D/.test(n||'')?PROF.ZT8D:PROF.CT4D;
 
 /* ---------- 7세그먼트 그리기 ---------- */
 const H=(y)=>`M10,${y}L15,${y-5}L45,${y-5}L50,${y}L45,${y+5}L15,${y+5}Z`;
@@ -187,9 +243,11 @@ function setProfile(p){
   $('leds').innerHTML=p.leds.map(([n],i)=>n==='BT'?`<span>${BT}</span>`:`<span><i id="L${i}"></i>${n}</span>`).join('');
   document.querySelectorAll('button[data-id]').forEach(b=>b.classList.toggle('hide',p.keys[b.dataset.id]==null));
   $('bTime').classList.toggle('hide',!p.time);
-  $('ttl').textContent=p.name+' 리모컨';
-  document.title=p.name+' 리모컨';
+  $('ttl').textContent=p.title;
+  $('models').textContent=p.models||'';
+  document.title=p.title;
   try{localStorage.setItem('prof',p.name);}catch(e){}
+  if(typeof presetLabels==='function')presetLabels();
   draw(lastFrame||[0,0,0,0,0,0]);
 }
 function draw(b){
@@ -206,11 +264,16 @@ function parse(){
   for(;;){
     while(buf.length&&buf[0]!==0xAA)buf.shift();
     if(buf.length<3)return;
-    if(buf[1]!==0x0D||buf[2]<1||buf[2]>12){buf.shift();continue;}
-    const need=buf[2]+5;
+    const t=buf[1];
+    if(!((t===0x0D&&buf[2]>=1&&buf[2]<=12)||(t===0x0E&&buf[2]>=3&&buf[2]<=40))){buf.shift();continue;}
+    const need=t===0x0D?buf[2]+5:buf[2]+4;
     if(buf.length<need)return;
     let sum=0;for(let i=1;i<need-1;i++)sum=(sum+buf[i])&255;
-    if(sum===buf[need-1]){lastFrame=buf.slice(4,need-1);draw(lastFrame);lastRx=Date.now();buf=buf.slice(need);}
+    if(sum===buf[need-1]){
+      if(t===0x0D){lastFrame=buf.slice(4,need-1);draw(lastFrame);lastRx=Date.now();}
+      else onLock(buf.slice(3,need-1));
+      buf=buf.slice(need);
+    }
     else buf.shift();
   }
 }
@@ -233,14 +296,123 @@ async function sendBytes(arr){
 }
 const key=k=>sendBytes([0xAA,0x0C,k,(0x0C+k)&255]);
 
+/* A9 버튼: 보통은 누를 때 1번.
+ *  ▲▼◀▶ ＋－ SU SD 는 누르고 있으면 0.4초 뒤부터 0.15초마다 반복.
+ *  F5~F9 는 0.7초 길게 누르면 이름 붙이기 (키는 안 보냄). */
+const REPEAT=new Set(['up','down','left','right','plus','minus','su','sd']);
+const PRESET=new Set(['F5','F6','F7','F8','F9']);
+function tap(id){const k=P.keys[id];if(k==null||!rxc)return;if(navigator.vibrate)navigator.vibrate(15);key(k);}
 document.querySelectorAll('button[data-id]').forEach(b=>{
+  const id=b.dataset.id;let t1=null,t2=null,longDone=false;
+  const stop=()=>{clearTimeout(t1);clearInterval(t2);t1=t2=null;};
+  b.addEventListener('pointerdown',e=>{
+    if(b.disabled)return;
+    longDone=false;stop();
+    if(REPEAT.has(id)){tap(id);t1=setTimeout(()=>{t2=setInterval(()=>tap(id),150);},400);}
+    else if(PRESET.has(id)){t1=setTimeout(()=>{longDone=true;renamePreset(id);},700);}
+  });
+  ['pointerup','pointerleave','pointercancel'].forEach(ev=>b.addEventListener(ev,stop));
+  b.addEventListener('contextmenu',e=>e.preventDefault());
   b.addEventListener('click',()=>{
-    const k=P.keys[b.dataset.id];
-    if(k==null)return;
-    if(navigator.vibrate)navigator.vibrate(15);
-    key(k);
+    if(REPEAT.has(id))return;              /* 이미 pointerdown 에서 보냄 */
+    if(longDone){longDone=false;return;}   /* 이름 붙이기였음 */
+    tap(id);
   });
 });
+
+/* ---------- A9 팝업 (비밀번호·이름 입력) ---------- */
+function ask(title,text,val,opt={}){
+  return new Promise(res=>{
+    $('mTitle').textContent=title;$('mText').textContent=text;
+    const i=$('mIn');i.value=val||'';i.type=opt.pin?'tel':'text';i.maxLength=opt.max||24;
+    i.placeholder=opt.ph||'';i.style.letterSpacing=opt.pin?'8px':'0';
+    $('modal').classList.add('show');setTimeout(()=>i.focus(),50);
+    const done=v=>{$('modal').classList.remove('show');$('mYes').onclick=$('mNo').onclick=i.onkeydown=null;res(v);};
+    $('mYes').onclick=()=>done(i.value);$('mNo').onclick=()=>done(null);
+    i.onkeydown=e=>{if(e.key==='Enter')done(i.value);if(e.key==='Escape')done(null);};
+  });
+}
+
+/* ---------- A9 프리셋 이름 (이 휴대폰에만 저장) ---------- */
+const pnKey=id=>'pn_'+P.name+'_'+id;
+function presetLabels(){
+  PRESET.forEach(id=>{
+    const b=document.querySelector(`button.mode[data-id="${id}"]`);if(!b)return;
+    let n='';try{n=localStorage.getItem(pnKey(id))||'';}catch(e){}
+    b.innerHTML=n?`${id}<small></small>`:id;if(n)b.querySelector('small').textContent=n;
+    b.classList.toggle('named',!!n);
+  });
+}
+async function renamePreset(id){
+  if(navigator.vibrate)navigator.vibrate(40);
+  let cur='';try{cur=localStorage.getItem(pnKey(id))||'';}catch(e){}
+  const v=await ask(id+' 이름','예: 1라운드 3분 · 비우면 이름 지움',cur,{max:10,ph:'이름'});
+  if(v===null)return;
+  try{v.trim()?localStorage.setItem(pnKey(id),v.trim()):localStorage.removeItem(pnKey(id));}catch(e){}
+  presetLabels();
+}
+
+/* ---------- A9 잠금·타이머 이름 (ESP32 B7) ----------
+ * 받음: AA 0E n [비밀번호있음 인증됨 결과 이름...] sum
+ * 보냄: AA 0E 04 d1..d4 sum 비밀번호 입력 / AA 0F 04 d.. sum 정하기 / AA 0F 00 sum 없애기 / AA 10 n 이름 sum */
+let lk={has:0,ok:1,alias:'',known:false},askingPin=false;
+function pkt(t,data){const p=[0xAA,t,data.length,...data];let s=0;for(let i=1;i<p.length;i++)s=(s+p[i])&255;p.push(s);return p;}
+const digits=v=>[...v].map(c=>c.charCodeAt(0)-48);
+function devLabel(){return lk.alias||(dev&&dev.name)||P.name;}
+function onLock(d){
+  const res=d[2];
+  lk={has:d[0],ok:d[1],alias:new TextDecoder().decode(new Uint8Array(d.slice(3))),known:true};
+  $('lock').style.display=lk.has?'inline':'none';
+  $('lock').textContent=lk.ok?' 🔓':' 🔒 비밀번호 필요';
+  if(rxc)status('연결됨 · '+devLabel(),'on');
+  const msg={2:'비밀번호가 틀렸습니다',3:'5번 틀려서 30초 동안 막혔습니다',4:'비밀번호를 먼저 넣어 주세요',5:'저장했습니다'}[res];
+  if(msg)$('st').textContent=msg+' · '+devLabel();
+  if(lk.has&&!lk.ok&&res!==3)askPin();
+}
+async function askPin(){
+  if(askingPin)return;askingPin=true;
+  const v=await ask('비밀번호','이 타이머는 잠겨 있습니다. 숫자 4자리를 넣어 주세요.','',{pin:true,max:4,ph:'••••'});
+  askingPin=false;
+  if(v===null)return;
+  if(!/^\d{4}$/.test(v)){askPin();return;}
+  sendBytes(pkt(0x0E,digits(v)));
+}
+$('bSet').addEventListener('click',async()=>{
+  if(!rxc){status('먼저 연결해 주세요');return;}
+  if(lk.has&&!lk.ok){askPin();return;}
+  const what=await ask('리모컨 설정','1 = 타이머 이름 바꾸기 · 2 = 비밀번호 정하기 · 3 = 비밀번호 없애기','',{max:1,ph:'1, 2, 3'});
+  if(what==='1'){
+    const n=await ask('타이머 이름','블루투스 이름 뒤에 붙습니다 (예: 1번 링). 한글 8자까지 · 비우면 기본 이름',lk.alias,{max:12,ph:'1번 링'});
+    if(n===null)return;
+    const b=[...new TextEncoder().encode(n.trim())];
+    if(b.length>24){status('이름이 너무 깁니다 (한글 8자까지)','wait');return;}
+    await sendBytes(pkt(0x10,b));
+    status('이름 저장 - 타이머 모듈이 다시 시작합니다','wait');
+  }else if(what==='2'){
+    const a=await ask('새 비밀번호','숫자 4자리. 잊으면 ESP32 보드의 BOOT 버튼을 5초 누르면 지워집니다.','',{pin:true,max:4,ph:'••••'});
+    if(a===null)return;
+    if(!/^\d{4}$/.test(a)){status('숫자 4자리로 넣어 주세요','wait');return;}
+    const b2=await ask('한 번 더','같은 비밀번호를 다시 넣어 주세요','',{pin:true,max:4,ph:'••••'});
+    if(b2!==a){status('두 번 넣은 비밀번호가 다릅니다','wait');return;}
+    sendBytes(pkt(0x0F,digits(a)));
+  }else if(what==='3'){
+    sendBytes(pkt(0x0F,[]));
+  }
+});
+
+/* ---------- A9 큰 화면 (모니터 미러링용) ---------- */
+$('bBig').addEventListener('click',async()=>{
+  document.body.classList.add('big');
+  try{await document.documentElement.requestFullscreen();}catch(e){}
+  try{await screen.orientation.lock('landscape');}catch(e){}
+});
+function leaveBig(){
+  document.body.classList.remove('big');
+  try{if(document.fullscreenElement)document.exitFullscreen();}catch(e){}
+  try{screen.orientation.unlock();}catch(e){}
+}
+$('face').addEventListener('click',()=>{if(document.body.classList.contains('big'))leaveBig();});
+document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement)document.body.classList.remove('big');});
 
 /* 전원: 2초 안에 두 번 눌러야 동작 */
 let pwrT=null;
@@ -259,10 +431,11 @@ $('bTime').addEventListener('click',async()=>{
 
 /* ---------- 연결 ---------- */
 function status(t,c){$('st').textContent=t;$('dot').className='dot'+(c?' '+c:'');}
-function setBtns(on){document.querySelectorAll('button[data-id],#bTime,#bPWR').forEach(b=>b.disabled=!on);}
+function setBtns(on){document.querySelectorAll('button[data-id],#bTime,#bPWR,#bSet').forEach(b=>b.disabled=!on);}
 
 async function link(){
   status('연결 중…','wait');
+  lk={has:0,ok:1,alias:'',known:false};$('lock').style.display='none';
   if(profOf(dev.name)!==P){lastFrame=null;setProfile(profOf(dev.name));}
   const srv=await dev.gatt.connect();
   const svc=await srv.getPrimaryService(NUS);
@@ -270,7 +443,7 @@ async function link(){
   const txc=await svc.getCharacteristic(TX);
   txc.addEventListener('characteristicvaluechanged',onData);
   await txc.startNotifications();
-  status('연결됨 · '+(dev.name||P.name),'on');
+  status('연결됨 · '+devLabel(),'on');
   setBtns(true);$('conn').textContent='끊기';$('conn').classList.add('off');
   key(0xFE);                               /* 핑: 시계가 지금 화면을 바로 보냄 */
   try{if(navigator.wakeLock)wake=await navigator.wakeLock.request('screen');}catch(e){}
@@ -304,7 +477,7 @@ $('conn').addEventListener('click',async()=>{
   /* 이 페이지에서 전에 연결했던 기기가 있으면 목록 없이 바로 다시 연결 */
   if(dev){try{want=true;await link();return;}catch(e){want=false;}}
   try{
-    const d=await navigator.bluetooth.requestDevice({filters:[{namePrefix:'CT6W'},{namePrefix:'CT15R'}],optionalServices:[NUS]});
+    const d=await navigator.bluetooth.requestDevice({filters:[{namePrefix:'CT4D'},{namePrefix:'CT6D'},{namePrefix:'CT6W'},{namePrefix:'CT15R'},{namePrefix:'ZT4D'},{namePrefix:'ZT8D'}],optionalServices:[NUS]});
     if(d!==dev){d.addEventListener('gattserverdisconnected',lost);dev=d;}
     want=true;await link();
   }catch(e){
@@ -320,11 +493,11 @@ document.addEventListener('visibilitychange',async()=>{
   if(want&&dev&&!dev.gatt.connected)reconnect();
   if(rxc&&navigator.wakeLock){try{wake=await navigator.wakeLock.request('screen');}catch(e){}}
 });
-/* 홈 화면 아이콘으로 다시 열었을 때: 전에 허락한 CT6W/CT15R 이 있으면 자동 연결 (지원하는 크롬만) */
+/* 홈 화면 아이콘으로 다시 열었을 때: 전에 허락한 CT4D/CT6D 가 있으면 자동 연결 (지원하는 크롬만) */
 async function autoStart(){
   if(!navigator.bluetooth||!navigator.bluetooth.getDevices)return;
   try{
-    const d=(await navigator.bluetooth.getDevices()).find(x=>/^CT(6W|15R)/.test(x.name||''));
+    const d=(await navigator.bluetooth.getDevices()).find(x=>/^CT(4D|6D|6W|15R)/.test(x.name||''));
     if(!d)return;
     dev=d;dev.addEventListener('gattserverdisconnected',lost);
     want=true;status('자동 연결 중…','wait');
@@ -344,7 +517,7 @@ setInterval(()=>{
 
 /* ---------- 시작 ---------- */
 let saved=null;try{saved=localStorage.getItem('prof');}catch(e){}
-setProfile(PROF[saved]||PROF.CT6W);setBtns(false);
+setProfile(saved==='CT15R'?PROF.CT6D:(PROF[saved]||PROF.CT4D));setBtns(false);presetLabels();
 autoStart();
 if(!navigator.bluetooth){
   const ua=navigator.userAgent;
