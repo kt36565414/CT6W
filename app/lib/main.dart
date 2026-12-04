@@ -1,3 +1,5 @@
+// F12 (2026-12-04): ZH65 양면시계 색 구분 - ZH4W-xxx = ZH65DW 흰색, ZH4R-xxx = ZH65DR 빨강
+//     (예전 ZH4D- 는 ZH65DW 로 봄).
 // F11 (2026-12-04): ZH65DW 4자리 양면시계 추가 - 기기 이름 ZH4D-xxx (ESP32 B11), 펌웨어 C17.
 //     화면 z0 표시등, z1 콜론(위/아래), z2..z5 숫자 (ZH65 세그먼트 비트). 버튼 = CT-4D 코드.
 // F10 (2026-12-04): ZT-4D(ZT3AC R08) RGB 색 표시 - 화면 패킷 n=8 (b6 시색, b7 분색, 1~7)
@@ -42,8 +44,8 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 const kNus = '6e400001-b5a3-f393-e0a9-e50e24dcca9e';
 const kRx = '6e400002-b5a3-f393-e0a9-e50e24dcca9e'; // 휴대폰 -> 시계 (쓰기)
 const kTx = '6e400003-b5a3-f393-e0a9-e50e24dcca9e'; // 시계 -> 휴대폰 (알림)
-const kPrefixes = ['CT4D', 'CT6D', 'CT6W', 'CT15R', 'ZT4D', 'ZT8D', 'ZH4D'];
-const kAppVersion = 'F11';
+const kPrefixes = ['CT4D', 'CT6D', 'CT6W', 'CT15R', 'ZT4D', 'ZT8D', 'ZH4D', 'ZH4W', 'ZH4R'];
+const kAppVersion = 'F12';
 const kRepeat = {'up', 'down', 'left', 'right', 'plus', 'minus', 'su', 'sd'};
 const kPreset = {'F5', 'F6', 'F7', 'F8', 'F9'};
 
@@ -66,17 +68,19 @@ class Prof {
   final Map<String, int?> keys;
   final bool time;
   bool get rgb => name == 'ZT4D'; // F10: ZT3AC RGB 색상 보드
-  bool get white => name == 'CT4D'; // CT6W 흰색 LED (ZT3AC 는 RGB, 기본 빨강)
+  bool get white => name == 'CT4D' || name == 'ZH4W'; // CT6W 흰색 LED (ZT3AC 는 RGB, 기본 빨강)
   Color get dig => white ? const Color(0xFFF4F6FA) : cLed;
   Color get digOff => white ? const Color(0xFF1C1D20) : cLedOff;
   String get title => name == 'CT6D' ? '6자리타이머(CT-6D)' : name == 'ZT4D'
           ? '4자리타이머(ZT-4D)'
           : name == 'ZT8D'
               ? '4자리타이머(ZT8AC)'
-              : name == 'ZH4D' ? '4자리 양면시계(ZH65DW)' : '4자리타이머(CT-4D)';
+              : name == 'ZH4W'
+                  ? '4자리 양면시계(ZH65DW)'
+                  : name == 'ZH4R' ? '4자리 양면시계(ZH65DR)' : '4자리타이머(CT-4D)';
   String get models => name == 'CT6D'
       ? 'CT15R · CT23C · CT5C · CT5GL · FPCT5R 공용 '
-      : name == 'ZT4D' ? 'ZT3AC · ZH65C 공용 ' : name == 'ZT8D' ? 'ZT8AC ' : name == 'ZH4D' ? 'ZH65DW ' : '';
+      : name == 'ZT4D' ? 'ZT3AC · ZH65C 공용 ' : name == 'ZT8D' ? 'ZT8AC ' : name == 'ZH4W' ? 'ZH65DW · 흰색 ' : name == 'ZH4R' ? 'ZH65DR · 빨강 ' : '';
 }
 
 const pCT4D = Prof('CT4D', 300.0, [8.0, 72.0, 170.0, 234.0], [1, 0, 3, 2], [_c6, _c6, _c6, _c6],
@@ -90,7 +94,17 @@ const pCT4D = Prof('CT4D', 300.0, [8.0, 72.0, 170.0, 234.0], [1, 0, 3, 2], [_c6,
 }, true);
 
 // F11: ZH65DW 4자리 양면시계 (실제 출력 6바이트, 회전 전)
-const pZH4D = Prof('ZH4D', 300.0, [8.0, 72.0, 170.0, 234.0], [2, 3, 4, 5], [_zs, _zs, _zs, _zs],
+const pZH4W = Prof('ZH4W', 300.0, [8.0, 72.0, 170.0, 234.0], [2, 3, 4, 5], [_zs, _zs, _zs, _zs],
+    [(150.0, 40.0, 1, 0x80), (146.0, 76.0, 1, 0x40)],
+    [('AM', 0, 0x01), ('PM', 0, 0x02), ('정시', 0, 0x20), ('알람', 0, 0x10), ('GPS', 0, 0x08), ('RTIM', 0, 0x04), ('BT', -1, 0)], {
+  'ok': 0x10, 'rst': 0x01, 'F1': 0x41, 'F2': 0x42, 'F3': 0x47, 'F4': 0x5B, 'F5': 0x54, 'F6': 0x55,
+  'F7': 0x56, 'F8': 0x57, 'F9': 0x50, 'F10': 0x51, 'F11': 0x52, 'F12': 0x53, 'F0': 0x0D, 'clk': 0x43,
+  'set': 0x16, 'shift': 0x44, 'up': 0x13, 'left': 0x11, 'right': 0x12, 'down': 0x14,
+  'exit': 0x15, 'mute': 0x0C, 'al': 0x4C,
+  'n1': 0x02, 'n2': 0x03, 'n3': 0x04, 'n4': 0x05, 'n5': 0x06, 'n6': 0x07, 'n7': 0x08, 'n8': 0x09, 'n9': 0x0A, 'n0': 0x0B,
+  'su': 0x48, 'sd': 0x49, 'plus': 0x4A, 'minus': 0x4B, 'lap': 0x40, 'lap1': 0x4E, 'lap2': 0x4F, 'reca': 0x0F, 'pwr': 0x00,
+}, true);
+const pZH4R = Prof('ZH4R', 300.0, [8.0, 72.0, 170.0, 234.0], [2, 3, 4, 5], [_zs, _zs, _zs, _zs],
     [(150.0, 40.0, 1, 0x80), (146.0, 76.0, 1, 0x40)],
     [('AM', 0, 0x01), ('PM', 0, 0x02), ('정시', 0, 0x20), ('알람', 0, 0x10), ('GPS', 0, 0x08), ('RTIM', 0, 0x04), ('BT', -1, 0)], {
   'ok': 0x10, 'rst': 0x01, 'F1': 0x41, 'F2': 0x42, 'F3': 0x47, 'F4': 0x5B, 'F5': 0x54, 'F6': 0x55,
@@ -142,7 +156,9 @@ Prof profOf(String? n) => RegExp(r'^CT(6D|15R)').hasMatch(n ?? '')
         ? pZT4D
         : (n ?? '').startsWith('ZT8D')
             ? pZT8D
-            : (n ?? '').startsWith('ZH4D') ? pZH4D : pCT4D;
+            : (n ?? '').startsWith('ZH4R')
+                ? pZH4R
+                : (n ?? '').startsWith('ZH4') ? pZH4W : pCT4D;
 
 // 색
 const cBody = Color(0xFF17181B);
@@ -245,7 +261,8 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
         if (v == 'CT6D' || v == 'CT15R') _p = pCT6D;
         if (v == 'ZT4D') _p = pZT4D;
         if (v == 'ZT8D') _p = pZT8D;
-        if (v == 'ZH4D') _p = pZH4D;
+        if (v == 'ZH4D' || v == 'ZH4W') _p = pZH4W;
+        if (v == 'ZH4R') _p = pZH4R;
         _autoOn = pr.getBool('autoOn') ?? true;
       });
       _loadPresets();
