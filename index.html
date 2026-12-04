@@ -5,6 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <meta name="theme-color" content="#111214">
 <title>타이머 리모컨 (CT-4D / CT-6D / ZT-4D / ZT8AC)</title>
+<!-- A13 2026-12-04: ZT-4D(ZT3AC R08) RGB 색 표시 - 화면 패킷 AA 0D 08 ... 시색 분색
+     1 빨강 2 초록 3 파랑 4 노랑 5 청록 6 자홍 7 흰색. 시 2자리 = 시색, 분 2자리·콜론·PM(LD2) = 분색 -->
+<!-- A12 2026-12-04: CT-4D(CT6W) 는 실제 제품처럼 숫자를 흰색으로 (ZT3AC 는 RGB, 기본 빨강) (표시등은 빨강 그대로) -->
 <!-- A11 2026-12-03: ZT8AC 추가 - 기기 이름 ZT8D-xxx (ESP32 B9) -> 4자리타이머(ZT8AC), 펌웨어 ZT8AC R93 이상.
      화면 = LED 드라이버 48채널 (b0=채널0~7 ... b5=40~47). 숫자 b4 b5 : b2 b3 (CT-4D 와 같은 세그먼트 비트)
      콜론 b2.7, AM b4.7, PM b5.7, READY b1.5, 부저 b1.4, 반복 b1.2, GPS/RTIM 동기 b1.3
@@ -54,8 +57,8 @@ button:disabled{opacity:.35}
 .face.stale svg{opacity:.35}
 .hide{display:none!important}
 #disp{display:block;width:100%;height:auto}
-.seg{fill:var(--ledoff)}
-.seg.on{fill:var(--led);filter:drop-shadow(0 0 3px #ff2a1a99)}
+.seg{fill:var(--digoff,var(--ledoff))}
+.seg.on{fill:var(--dig,var(--led));filter:drop-shadow(0 0 3px var(--dig,#ff2a1a99))}
 .leds{display:flex;justify-content:center;align-items:center;gap:22px;min-height:22px;margin-top:8px;font-size:12px;color:#6b6f77}
 .leds span{display:flex;align-items:center;gap:5px}
 .leds i{width:9px;height:9px;border-radius:50%;background:var(--ledoff)}
@@ -217,7 +220,7 @@ const PROF={
       n1:0x07,n2:0x09,n3:0x1D,n4:0x1F,n5:0x19,n6:0x1B,n7:0x11,n8:0x17,n9:0x5D,n0:0x4D,
       su:0x04,sd:0x03,plus:0x0E,minus:0x0C,lap:0x10,lap1:null,lap2:null,reca:0x44,pwr:0x13},time:true}
 };
-PROF.ZT4D=Object.assign({},PROF.CT4D,{name:'ZT4D',title:'4자리타이머(ZT-4D)',models:'ZT3AC · ZH65C 공용 ',
+PROF.ZT4D=Object.assign({},PROF.CT4D,{name:'ZT4D',rgb:true,title:'4자리타이머(ZT-4D)',models:'ZT3AC · ZH65C 공용 ',
   colons:[[150,40,2,0x80],[146,76,2,0x80]],
   leds:[['MUTE',0,0x80],['AM/F4',1,0x80],['PM',3,0x80],['READY',5,0x80],['BT',4,0x80]]});
 PROF.ZT8D=Object.assign({},PROF.CT6D,{name:'ZT8D',title:'4자리타이머(ZT8AC)',models:'ZT8AC ',
@@ -235,6 +238,9 @@ const SP={a:H(6),b:V(54,7,49),c:V(54,51,93),d:H(94),e:V(6,51,93),f:V(6,7,49),g:H
 const BT='<svg class="bt" id="Lbt" viewBox="0 0 12 20" aria-label="블루투스"><path d="M1.5 6l8 8-4 4.5V1.5l4 4.5-8 8" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/></svg>';
 function setProfile(p){
   P=p;
+  const W=p.name==='CT4D';   /* A12: CT6W white LED digits (ZT3AC RGB default red) */
+  document.documentElement.style.setProperty('--dig',W?'#f4f6fa':'#ff2a1a');
+  document.documentElement.style.setProperty('--digoff',W?'#1c1d20':'#241010');
   let s='';
   p.xs.forEach((x,d)=>{s+=`<g transform="translate(${x},8) skewX(-6)">`+Object.keys(SP).map(k=>`<path class="seg" id="s${d}${k}" d="${SP[k]}"/>`).join('')+'</g>';});
   p.colons.forEach(([x,y],i)=>{s+=`<circle class="seg" id="C${i}" cx="${x}" cy="${y}" r="6"/>`;});
@@ -250,12 +256,17 @@ function setProfile(p){
   if(typeof presetLabels==='function')presetLabels();
   draw(lastFrame||[0,0,0,0,0,0]);
 }
+/* A13: RGB 7색 (ZT3AC 색상 보드) */
+const PAL=[null,'#ff2a1a','#2bdc4c','#2f7bff','#ffd21a','#1ae3e3','#ff3ad8','#f4f6fa'];
+function paint(el,on,c){el.style.fill=on&&c?c:'';el.style.filter=on&&c?`drop-shadow(0 0 3px ${c})`:'';}
 function draw(b){
-  P.order.forEach((bi,d)=>{const m=P.seg[d];for(const k in m)$(`s${d}${k}`).classList.toggle('on',!!(b[bi]>>m[k]&1));});
-  P.colons.forEach(([,,bi,mk],i)=>$('C'+i).classList.toggle('on',!!(b[bi]&mk)));
+  const rgb=P.rgb&&b.length>=8,ch=rgb?PAL[b[6]]:null,cm=rgb?PAL[b[7]]:null;
+  P.order.forEach((bi,d)=>{const m=P.seg[d],c=d<2?ch:cm;for(const k in m){const on=!!(b[bi]>>m[k]&1),el=$(`s${d}${k}`);el.classList.toggle('on',on);paint(el,on,c);}});
+  P.colons.forEach(([,,bi,mk],i)=>{const on=!!(b[bi]&mk),el=$('C'+i);el.classList.toggle('on',on);paint(el,on,cm);});
   P.leds.forEach(([n,bi,mk],i)=>{
     if(n==='BT')$('Lbt').classList.toggle('on',bi<0?(!!rxc&&Date.now()-lastRx<2500):!!(b[bi]&mk));
-    else $('L'+i).classList.toggle('on',!!(b[bi]&mk));
+    else {const on=!!(b[bi]&mk),el=$('L'+i);el.classList.toggle('on',on);
+      const c=n==='PM'?cm:null;el.style.background=on&&c?c:'';el.style.boxShadow=on&&c?`0 0 6px ${c}`:'';}
   });
 }
 
