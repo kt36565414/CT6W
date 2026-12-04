@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <meta name="theme-color" content="#111214">
 <title>타이머 리모컨 (CT-4D / CT-6D / ZT-4D / ZT8AC)</title>
+<!-- A15 2026-12-04: ZH65 양면시계 색 구분 - ZH4W-xxx = ZH65DW 흰색, ZH4R-xxx = ZH65DR 빨강 (예전 ZH4D- 는 ZH65DW) -->
 <!-- A14 2026-12-04: ZH65DW 4자리 양면시계 추가 - 기기 이름 ZH4D-xxx (ESP32 B11), 펌웨어 C17 이상.
      화면 z0 표시등(AM 01 PM 02 RTIM 04 GPS 08 알람 10 정시 20), z1 콜론(위 80 아래 40),
      z2..z5 숫자 (a02 b04 c10 d20 e40 f01 g08). 버튼 = CT-4D 코드 -->
@@ -134,7 +135,7 @@ body.big .leds i{width:2vmin;height:2vmin}
 <div class="face stale" id="face">
   <svg id="disp" viewBox="0 0 300 112" aria-label="시계 화면"></svg>
   <div class="leds" id="leds"></div>
-  <div id="msg">위쪽 <b>&nbsp;연결&nbsp;</b> 을 누르고 타이머(CT4D · CT6D · ZT4D · ZT8D · ZH4D)를 고르세요</div>
+  <div id="msg">위쪽 <b>&nbsp;연결&nbsp;</b> 을 누르고 타이머(CT4D · CT6D · ZT4D · ZT8D · ZH4W · ZH4R)를 고르세요</div>
 </div>
 
 <div class="main">
@@ -232,12 +233,14 @@ PROF.ZT8D=Object.assign({},PROF.CT6D,{name:'ZT8D',title:'4자리타이머(ZT8AC)
   colons:[[150,40,2,0x80],[146,76,2,0x80]],
   leds:[['AM',4,0x80],['PM',5,0x80],['READY',1,0x20],['부저',1,0x10],['반복',1,0x04],['GPS',1,0x08],['BT',-1,0]],
   keys:Object.assign({},PROF.CT6D.keys,{F12:0x52,lap1:0x23,lap2:0x41})});
-PROF.ZH4D=Object.assign({},PROF.CT4D,{name:'ZH4D',title:'4자리 양면시계(ZH65DW)',models:'ZH65DW ',
+PROF.ZH4W=Object.assign({},PROF.CT4D,{name:'ZH4W',title:'4자리 양면시계(ZH65DW)',models:'ZH65DW · 흰색 ',
   order:[2,3,4,5],seg:[ZS,ZS,ZS,ZS],
   colons:[[150,40,1,0x80],[146,76,1,0x40]],
   leds:[['AM',0,0x01],['PM',0,0x02],['정시',0,0x20],['알람',0,0x10],['GPS',0,0x08],['RTIM',0,0x04],['BT',-1,0]]});
+PROF.ZH4R=Object.assign({},PROF.ZH4W,{name:'ZH4R',title:'4자리 양면시계(ZH65DR)',models:'ZH65DR · 빨강 '});
+PROF.ZH4D=PROF.ZH4W;
 let P=PROF.CT4D;
-const profOf=n=>/^CT(6D|15R)/.test(n||'')?PROF.CT6D:/^ZT4D/.test(n||'')?PROF.ZT4D:/^ZT8D/.test(n||'')?PROF.ZT8D:/^ZH4D/.test(n||'')?PROF.ZH4D:PROF.CT4D;
+const profOf=n=>/^CT(6D|15R)/.test(n||'')?PROF.CT6D:/^ZT4D/.test(n||'')?PROF.ZT4D:/^ZT8D/.test(n||'')?PROF.ZT8D:/^ZH4R/.test(n||'')?PROF.ZH4R:/^ZH4/.test(n||'')?PROF.ZH4W:PROF.CT4D;
 
 /* ---------- 7세그먼트 그리기 ---------- */
 const H=(y)=>`M10,${y}L15,${y-5}L45,${y-5}L50,${y}L45,${y+5}L15,${y+5}Z`;
@@ -246,7 +249,7 @@ const SP={a:H(6),b:V(54,7,49),c:V(54,51,93),d:H(94),e:V(6,51,93),f:V(6,7,49),g:H
 const BT='<svg class="bt" id="Lbt" viewBox="0 0 12 20" aria-label="블루투스"><path d="M1.5 6l8 8-4 4.5V1.5l4 4.5-8 8" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/></svg>';
 function setProfile(p){
   P=p;
-  const W=p.name==='CT4D';   /* A12: CT6W white LED digits (ZT3AC RGB default red) */
+  const W=p.name==='CT4D'||p.name==='ZH4W';   /* A12: CT6W white LED digits (ZT3AC RGB default red) */
   document.documentElement.style.setProperty('--dig',W?'#f4f6fa':'#ff2a1a');
   document.documentElement.style.setProperty('--digoff',W?'#1c1d20':'#241010');
   let s='';
@@ -496,7 +499,7 @@ $('conn').addEventListener('click',async()=>{
   /* 이 페이지에서 전에 연결했던 기기가 있으면 목록 없이 바로 다시 연결 */
   if(dev){try{want=true;await link();return;}catch(e){want=false;}}
   try{
-    const d=await navigator.bluetooth.requestDevice({filters:[{namePrefix:'CT4D'},{namePrefix:'CT6D'},{namePrefix:'CT6W'},{namePrefix:'CT15R'},{namePrefix:'ZT4D'},{namePrefix:'ZT8D'},{namePrefix:'ZH4D'}],optionalServices:[NUS]});
+    const d=await navigator.bluetooth.requestDevice({filters:[{namePrefix:'CT4D'},{namePrefix:'CT6D'},{namePrefix:'CT6W'},{namePrefix:'CT15R'},{namePrefix:'ZT4D'},{namePrefix:'ZT8D'},{namePrefix:'ZH4D'},{namePrefix:'ZH4W'},{namePrefix:'ZH4R'}],optionalServices:[NUS]});
     if(d!==dev){d.addEventListener('gattserverdisconnected',lost);dev=d;}
     want=true;await link();
   }catch(e){
