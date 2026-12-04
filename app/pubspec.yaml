@@ -1,7 +1,7 @@
 name: ct6w_remote
 description: CT6W 타이머 스마트폰 리모컨 (ESP32-C3 BLE, Nordic UART)
 publish_to: 'none'
-version: 1.6.0+8
+version: 1.8.0+10
 
 environment:
   sdk: '>=3.3.0 <4.0.0'

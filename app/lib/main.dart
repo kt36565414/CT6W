@@ -1,3 +1,6 @@
+// F10 (2026-12-04): ZT-4D(ZT3AC R08) RGB 색 표시 - 화면 패킷 n=8 (b6 시색, b7 분색, 1~7)
+//     시 2자리 = 시색, 분 2자리·콜론·PM = 분색.
+// F9 (2026-12-04): CT-4D(CT6W) 는 실제 제품처럼 숫자를 흰색으로 (ZT3AC 는 RGB, 기본 빨강).
 // F8 (2026-12-03): ZT8AC 추가 - 기기 이름 ZT8D-xxx (ESP32 B9) -> 4자리타이머(ZT8AC), 펌웨어 ZT8AC R93.
 //     화면 = LED 48채널 (숫자 b4 b5 : b2 b3), 버튼 = CT-6D 코드 + F12 52, LAP1 23, LAP2 41.
 // F7 (2026-12-02): ZT 4자리 계열 추가 - 기기 이름 ZT4D-xxx (ESP32 B8) -> 4자리타이머(ZT-4D),
@@ -38,7 +41,7 @@ const kNus = '6e400001-b5a3-f393-e0a9-e50e24dcca9e';
 const kRx = '6e400002-b5a3-f393-e0a9-e50e24dcca9e'; // 휴대폰 -> 시계 (쓰기)
 const kTx = '6e400003-b5a3-f393-e0a9-e50e24dcca9e'; // 시계 -> 휴대폰 (알림)
 const kPrefixes = ['CT4D', 'CT6D', 'CT6W', 'CT15R', 'ZT4D', 'ZT8D'];
-const kAppVersion = 'F8';
+const kAppVersion = 'F10';
 const kRepeat = {'up', 'down', 'left', 'right', 'plus', 'minus', 'su', 'sd'};
 const kPreset = {'F5', 'F6', 'F7', 'F8', 'F9'};
 
@@ -59,6 +62,10 @@ class Prof {
   final List<(String, int, int)> leds; // 이름, 바이트(-1 = 앱 연결 상태), 마스크
   final Map<String, int?> keys;
   final bool time;
+  bool get rgb => name == 'ZT4D'; // F10: ZT3AC RGB 색상 보드
+  bool get white => name == 'CT4D'; // CT6W 흰색 LED (ZT3AC 는 RGB, 기본 빨강)
+  Color get dig => white ? const Color(0xFFF4F6FA) : cLed;
+  Color get digOff => white ? const Color(0xFF1C1D20) : cLedOff;
   String get title => name == 'CT6D' ? '6자리타이머(CT-6D)' : name == 'ZT4D'
           ? '4자리타이머(ZT-4D)'
           : name == 'ZT8D' ? '4자리타이머(ZT8AC)' : '4자리타이머(CT-4D)';
@@ -126,6 +133,10 @@ const cInk = Color(0xFFEEF0F3);
 const cDim = Color(0xFF8B9099);
 const cLed = Color(0xFFFF2A1A);
 const cLedOff = Color(0xFF241010);
+// F10: ZT3AC RGB 7색 (1 빨강 2 초록 3 파랑 4 노랑 5 청록 6 자홍 7 흰색)
+const kPal = [null, Color(0xFFFF2A1A), Color(0xFF2BDC4C), Color(0xFF2F7BFF), Color(0xFFFFD21A),
+  Color(0xFF1AE3E3), Color(0xFFFF3AD8), Color(0xFFF4F6FA)];
+Color? palOf(List<int> f, int i) => (f.length > i && f[i] >= 1 && f[i] <= 7) ? kPal[f[i]] : null;
 const cBtOn = Color(0xFF3B8CFF);
 const cBtOff = Color(0xFF0F1D3A);
 const cGo = Color(0xFF1FAE5B);
@@ -937,7 +948,7 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
       ind.add(n == 'BT'
           ? Icon(Icons.bluetooth, size: 20, color: lit ? cBtOn : cBtOff,
               shadows: lit ? const [Shadow(color: cBtOn, blurRadius: 6)] : null)
-          : _ind(n, lit, big: big));
+          : _ind(n, lit, big: big, c: (p.rgb && n == 'PM') ? palOf(f, 7) : null));
     }
     if (big) {
       return Opacity(
@@ -974,14 +985,14 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
     );
   }
 
-  Widget _ind(String t, bool on, {bool big = false}) => Row(children: [
+  Widget _ind(String t, bool on, {bool big = false, Color? c}) => Row(children: [
         Container(
           width: big ? 16 : 9,
           height: big ? 16 : 9,
           decoration: BoxDecoration(
-              color: on ? cLed : cLedOff,
+              color: on ? (c ?? cLed) : cLedOff,
               shape: BoxShape.circle,
-              boxShadow: on ? const [BoxShadow(color: cLed, blurRadius: 6)] : null),
+              boxShadow: on ? [BoxShadow(color: c ?? cLed, blurRadius: 6)] : null),
         ),
         const SizedBox(width: 5),
         Text(t, style: TextStyle(fontSize: big ? 20 : 12, color: const Color(0xFF6B6F77))),
@@ -1208,13 +1219,17 @@ class SegPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final k = size.width / p.w;
     canvas.scale(k, k);
-    final on = Paint()..color = cLed;
-    final glow = Paint()
-      ..color = cLed.withValues(alpha: 0.6)
+    Paint onP(Color c) => Paint()..color = c;
+    Paint glowP(Color c) => Paint()
+      ..color = c.withValues(alpha: 0.6)
       ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3);
-    final off = Paint()..color = cLedOff;
+    final cH = p.rgb ? (palOf(f, 6) ?? p.dig) : p.dig;
+    final cM = p.rgb ? (palOf(f, 7) ?? p.dig) : p.dig;
+    final off = Paint()..color = p.digOff;
     for (var d = 0; d < p.xs.length; d++) {
       final v = f[p.order[d]];
+      final c = d < 2 ? cH : cM;
+      final on = onP(c), glow = glowP(c);
       canvas.save();
       canvas.translate(p.xs[d], 8);
       canvas.transform(Float64List.fromList([1, 0, 0, 0, -0.105, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])); // 기울임
@@ -1225,6 +1240,7 @@ class SegPainter extends CustomPainter {
       }
       canvas.restore();
     }
+    final on = onP(cM), glow = glowP(cM);
     for (final (x, y, i, m) in p.colons) {
       final lit = (f[i] & m) != 0;
       if (lit) canvas.drawCircle(Offset(x, y), 6, glow);
