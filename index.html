@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <meta name="theme-color" content="#111214">
 <title>타이머 리모컨 (CT-4D / CT-6D / ZT-4D / ZT8AC)</title>
+<!-- A19 2026-12-06: 새 배치를 9016R/9016W 에도 적용 (모드 F10~F12·F0, 기타 기능에 SU·SD 등) -->
 <!-- A18 2026-12-06: SKOC-9016 6자리 타이머 추가 - SK6R-xxx (9016R 빨강) / SK6W-xxx (9016W 흰색), ESP32 B14, 펌웨어 R12 -->
 <!-- A17 2026-12-06: ZC6D 화면 배치 (Canva 시안) - 설정판 위로, 숫자 펼침, 모드 아래, POWER 설정판, 기타 기능에 시계 맞추기 -->
 <!-- A16 2026-12-05: ZCT3R6 6자리 타이머 추가 - 기기 이름 ZC6D-xxx (ESP32 B13), 펌웨어 ZCT3R6 V25 이상 -->
@@ -296,7 +297,7 @@ function setProfile(p){
   $('leds').innerHTML=p.leds.map(([n],i)=>n==='BT'?`<span>${BT}</span>`:`<span><i id="L${i}"></i>${n}</span>`).join('');
   document.querySelectorAll('button[data-id]').forEach(b=>b.classList.toggle('hide',p.keys[b.dataset.id]==null));
   $('bTime').classList.toggle('hide',!p.time);
-  layoutZ(p.name==='ZC6D');
+  layoutZ(p.name==='ZC6D'||p.name==='SK6R'||p.name==='SK6W');
   $('ttl').textContent=p.title;
   $('models').textContent=p.models||'';
   document.title=p.title;
