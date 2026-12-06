@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <meta name="theme-color" content="#111214">
 <title>타이머 리모컨 (CT-4D / CT-6D / ZT-4D / ZT8AC)</title>
+<!-- A18 2026-12-06: SKOC-9016 6자리 타이머 추가 - SK6R-xxx (9016R 빨강) / SK6W-xxx (9016W 흰색), ESP32 B14, 펌웨어 R12 -->
 <!-- A17 2026-12-06: ZC6D 화면 배치 (Canva 시안) - 설정판 위로, 숫자 펼침, 모드 아래, POWER 설정판, 기타 기능에 시계 맞추기 -->
 <!-- A16 2026-12-05: ZCT3R6 6자리 타이머 추가 - 기기 이름 ZC6D-xxx (ESP32 B13), 펌웨어 ZCT3R6 V25 이상 -->
 <!-- A15 2026-12-04: ZH65 양면시계 색 구분 - ZH4W-xxx = ZH65DW 흰색, ZH4R-xxx = ZH65DR 빨강 (예전 ZH4D- 는 ZH65DW) -->
@@ -151,7 +152,7 @@ body.lz #bTime{grid-column:auto}
 <div class="face stale" id="face">
   <svg id="disp" viewBox="0 0 300 112" aria-label="시계 화면"></svg>
   <div class="leds" id="leds"></div>
-  <div id="msg">위쪽 <b>&nbsp;연결&nbsp;</b> 을 누르고 타이머(CT4D · CT6D · ZT4D · ZT8D · ZH4W · ZH4R · ZC6D)를 고르세요</div>
+  <div id="msg">위쪽 <b>&nbsp;연결&nbsp;</b> 을 누르고 타이머(CT4D · CT6D · ZT4D · ZT8D · ZH4W · ZH4R · ZC6D · SK6R · SK6W)를 고르세요</div>
 </div>
 
 <div class="main">
@@ -270,7 +271,12 @@ PROF.ZC6D=Object.assign({},PROF.CT6D,{name:'ZC6D',title:'6자리타이머(ZCT3R6
     n1:0x01,n2:0x02,n3:0x03,n4:0x04,n5:0x05,n6:0x06,n7:0x07,n8:0x08,n9:0x09,n0:0x0A,
     su:null,sd:null,plus:null,minus:null,lap:null,lap1:null,lap2:null,reca:null,pwr:0x0C},time:true}); /* A17: 시각 맞추기 (V26) */
 let P=PROF.CT4D;
-const profOf=n=>/^ZC6D/.test(n||'')?PROF.ZC6D:/^CT(6D|15R)/.test(n||'')?PROF.CT6D:/^ZT4D/.test(n||'')?PROF.ZT4D:/^ZT8D/.test(n||'')?PROF.ZT8D:/^ZH4R/.test(n||'')?PROF.ZH4R:/^ZH4/.test(n||'')?PROF.ZH4W:PROF.CT4D;
+PROF.SK6R=Object.assign({},PROF.CT4D,{name:'SK6R',title:'6자리타이머(9016R)',models:'SKOC-9016 · 9016R 빨강 ',
+  w:440,xs:[8,72,166,230,324,388],order:[1,0,3,2,5,4],seg:[C6,C6,C6,C6,C6,C6],
+  colons:[[150,40,2,0x80],[146,76,2,0x80],[308,40,2,0x80],[304,76,2,0x80]],
+  leds:[['PM',3,0x80],['READY',5,0x80],['반복',1,0x80],['MUTE',0,0x80],['BT',4,0x80]]});   /* A18 */
+PROF.SK6W=Object.assign({},PROF.SK6R,{name:'SK6W',title:'6자리타이머(9016W)',models:'SKOC-9016 · 9016W 흰색 '});
+const profOf=n=>/^SK6W/.test(n||'')?PROF.SK6W:/^SK6/.test(n||'')?PROF.SK6R:/^ZC6D/.test(n||'')?PROF.ZC6D:/^CT(6D|15R)/.test(n||'')?PROF.CT6D:/^ZT4D/.test(n||'')?PROF.ZT4D:/^ZT8D/.test(n||'')?PROF.ZT8D:/^ZH4R/.test(n||'')?PROF.ZH4R:/^ZH4/.test(n||'')?PROF.ZH4W:PROF.CT4D;
 
 /* ---------- 7세그먼트 그리기 ---------- */
 const H=(y)=>`M10,${y}L15,${y-5}L45,${y-5}L50,${y}L45,${y+5}L15,${y+5}Z`;
@@ -279,7 +285,7 @@ const SP={a:H(6),b:V(54,7,49),c:V(54,51,93),d:H(94),e:V(6,51,93),f:V(6,7,49),g:H
 const BT='<svg class="bt" id="Lbt" viewBox="0 0 12 20" aria-label="블루투스"><path d="M1.5 6l8 8-4 4.5V1.5l4 4.5-8 8" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/></svg>';
 function setProfile(p){
   P=p;
-  const W=p.name==='CT4D'||p.name==='ZH4W';   /* A12: CT6W white LED digits (ZT3AC RGB default red) */
+  const W=p.name==='CT4D'||p.name==='ZH4W'||p.name==='SK6W';   /* A12: CT6W white LED digits (ZT3AC RGB default red) */
   document.documentElement.style.setProperty('--dig',W?'#f4f6fa':'#ff2a1a');
   document.documentElement.style.setProperty('--digoff',W?'#1c1d20':'#241010');
   let s='';
@@ -541,7 +547,7 @@ $('conn').addEventListener('click',async()=>{
   /* 이 페이지에서 전에 연결했던 기기가 있으면 목록 없이 바로 다시 연결 */
   if(dev){try{want=true;await link();return;}catch(e){want=false;}}
   try{
-    const d=await navigator.bluetooth.requestDevice({filters:[{namePrefix:'CT4D'},{namePrefix:'CT6D'},{namePrefix:'CT6W'},{namePrefix:'CT15R'},{namePrefix:'ZT4D'},{namePrefix:'ZT8D'},{namePrefix:'ZH4D'},{namePrefix:'ZH4W'},{namePrefix:'ZH4R'},{namePrefix:'ZC6D'}],optionalServices:[NUS]});
+    const d=await navigator.bluetooth.requestDevice({filters:[{namePrefix:'CT4D'},{namePrefix:'CT6D'},{namePrefix:'CT6W'},{namePrefix:'CT15R'},{namePrefix:'ZT4D'},{namePrefix:'ZT8D'},{namePrefix:'ZH4D'},{namePrefix:'ZH4W'},{namePrefix:'ZH4R'},{namePrefix:'ZC6D'},{namePrefix:'SK6R'},{namePrefix:'SK6W'}],optionalServices:[NUS]});
     if(d!==dev){d.addEventListener('gattserverdisconnected',lost);dev=d;}
     want=true;await link();
   }catch(e){
