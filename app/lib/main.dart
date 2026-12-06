@@ -1,3 +1,5 @@
+// F13 (2026-12-05): ZCT3R6 6자리 타이머 추가 - 기기 이름 ZC6D-xxx (ESP32 B13), 펌웨어 ZCT3R6 V25.
+//     화면 = TC5020 48채널 6바이트 (왼쪽부터 b5 b4 : b3 b2 : b1 b0), 버튼 = ZCT3R6 리모컨(0A 0B) 코드.
 // F12 (2026-12-04): ZH65 양면시계 색 구분 - ZH4W-xxx = ZH65DW 흰색, ZH4R-xxx = ZH65DR 빨강
 //     (예전 ZH4D- 는 ZH65DW 로 봄).
 // F11 (2026-12-04): ZH65DW 4자리 양면시계 추가 - 기기 이름 ZH4D-xxx (ESP32 B11), 펌웨어 C17.
@@ -44,8 +46,8 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 const kNus = '6e400001-b5a3-f393-e0a9-e50e24dcca9e';
 const kRx = '6e400002-b5a3-f393-e0a9-e50e24dcca9e'; // 휴대폰 -> 시계 (쓰기)
 const kTx = '6e400003-b5a3-f393-e0a9-e50e24dcca9e'; // 시계 -> 휴대폰 (알림)
-const kPrefixes = ['CT4D', 'CT6D', 'CT6W', 'CT15R', 'ZT4D', 'ZT8D', 'ZH4D', 'ZH4W', 'ZH4R'];
-const kAppVersion = 'F12';
+const kPrefixes = ['CT4D', 'CT6D', 'CT6W', 'CT15R', 'ZT4D', 'ZT8D', 'ZH4D', 'ZH4W', 'ZH4R', 'ZC6D'];
+const kAppVersion = 'F13';
 const kRepeat = {'up', 'down', 'left', 'right', 'plus', 'minus', 'su', 'sd'};
 const kPreset = {'F5', 'F6', 'F7', 'F8', 'F9'};
 
@@ -53,6 +55,8 @@ const kPreset = {'F5', 'F6', 'F7', 'F8', 'F9'};
 // seg: 자리마다 [a,b,c,d,e,f,g] 비트 번호.  keys: 버튼 -> IR 코드 (null = 버튼 숨김)
 const _c6 = [5, 6, 0, 1, 2, 4, 3];
 const _zs = [1, 2, 4, 5, 6, 0, 3]; // F11: ZH65DW a b c d e f g
+const _za = [1, 0, 6, 5, 4, 2, 3]; // F13: ZCT3R6 b5 b3 b1 자리
+const _zb = [4, 3, 2, 1, 0, 5, 6]; // F13: ZCT3R6 b4 b2 b0 자리
 const _tt = [4, 3, 0, 1, 2, 5, 6];
 const _uu = [2, 1, 5, 6, 7, 3, 4];
 
@@ -71,14 +75,14 @@ class Prof {
   bool get white => name == 'CT4D' || name == 'ZH4W'; // CT6W 흰색 LED (ZT3AC 는 RGB, 기본 빨강)
   Color get dig => white ? const Color(0xFFF4F6FA) : cLed;
   Color get digOff => white ? const Color(0xFF1C1D20) : cLedOff;
-  String get title => name == 'CT6D' ? '6자리타이머(CT-6D)' : name == 'ZT4D'
+  String get title => name == 'ZC6D' ? '6자리타이머(ZCT3R6)' : name == 'CT6D' ? '6자리타이머(CT-6D)' : name == 'ZT4D'
           ? '4자리타이머(ZT-4D)'
           : name == 'ZT8D'
               ? '4자리타이머(ZT8AC)'
               : name == 'ZH4W'
                   ? '4자리 양면시계(ZH65DW)'
                   : name == 'ZH4R' ? '4자리 양면시계(ZH65DR)' : '4자리타이머(CT-4D)';
-  String get models => name == 'CT6D'
+  String get models => name == 'ZC6D' ? 'ZCT3R6 ' : name == 'CT6D'
       ? 'CT15R · CT23C · CT5C · CT5GL · FPCT5R 공용 '
       : name == 'ZT4D' ? 'ZT3AC · ZH65C 공용 ' : name == 'ZT8D' ? 'ZT8AC ' : name == 'ZH4W' ? 'ZH65DW · 흰색 ' : name == 'ZH4R' ? 'ZH65DR · 빨강 ' : '';
 }
@@ -150,7 +154,21 @@ const pZT8D = Prof('ZT8D', 300.0, [8.0, 72.0, 170.0, 234.0], [4, 5, 2, 3], [_c6,
   'su': 0x04, 'sd': 0x03, 'plus': 0x0E, 'minus': 0x0C, 'lap': 0x10, 'lap1': 0x23, 'lap2': 0x41, 'reca': 0x44, 'pwr': 0x13,
 }, true); // 시각 맞추기 = AA 09 (R93)
 
-Prof profOf(String? n) => RegExp(r'^CT(6D|15R)').hasMatch(n ?? '')
+// F13: ZCT3R6 (콜론 b3.7, PM b4.7, READY b1.7, 반복 b5.7, MUTE b0.7, RTIM b2.7)
+const pZC6D = Prof('ZC6D', 440.0, [8.0, 72.0, 166.0, 230.0, 324.0, 388.0], [5, 4, 3, 2, 1, 0], [_za, _zb, _za, _zb, _za, _zb],
+    [(150.0, 40.0, 3, 0x80), (146.0, 76.0, 3, 0x80), (308.0, 40.0, 3, 0x80), (304.0, 76.0, 3, 0x80)],
+    [('PM', 4, 0x80), ('READY', 1, 0x80), ('반복', 5, 0x80), ('MUTE', 0, 0x80), ('RTIM', 2, 0x80), ('BT', -1, 0)], {
+  'ok': 0x0D, 'rst': 0x38, 'F1': 0x1F, 'F2': 0x17, 'F3': 0x16, 'F4': 0x0B, 'F5': 0x27, 'F6': 0x26,
+  'F7': 0x1E, 'F8': 0x0E, 'F9': 0x2D, 'F10': null, 'F11': null, 'F12': null, 'F0': null, 'clk': 0x2B,
+  'set': 0x2C, 'shift': 0x12, 'up': 0x20, 'left': 0x11, 'right': 0x10, 'down': 0x21,
+  'exit': 0x13, 'mute': 0x00, 'al': 0x29,
+  'n1': 0x01, 'n2': 0x02, 'n3': 0x03, 'n4': 0x04, 'n5': 0x05, 'n6': 0x06, 'n7': 0x07, 'n8': 0x08, 'n9': 0x09, 'n0': 0x0A,
+  'su': null, 'sd': null, 'plus': null, 'minus': null, 'lap': null, 'lap1': null, 'lap2': null, 'reca': null, 'pwr': 0x0C,
+}, false); // 시각 맞추기 없음 (RTIM / 리모컨으로 맞춤)
+
+Prof profOf(String? n) => (n ?? '').startsWith('ZC6D')
+    ? pZC6D
+    : RegExp(r'^CT(6D|15R)').hasMatch(n ?? '')
     ? pCT6D
     : (n ?? '').startsWith('ZT4D')
         ? pZT4D
@@ -263,6 +281,7 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
         if (v == 'ZT8D') _p = pZT8D;
         if (v == 'ZH4D' || v == 'ZH4W') _p = pZH4W;
         if (v == 'ZH4R') _p = pZH4R;
+        if (v == 'ZC6D') _p = pZC6D;
         _autoOn = pr.getBool('autoOn') ?? true;
       });
       _loadPresets();
