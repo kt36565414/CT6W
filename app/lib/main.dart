@@ -1,3 +1,5 @@
+// F14 (2026-12-06): ZC6D 화면 배치 변경 (사용자 Canva 시안) - 설정 버튼을 화면 바로 아래로,
+//     숫자 입력 펼침, 모드는 아래로, POWER 는 설정판, 기타 기능에 시계 맞추기. 다른 기종은 그대로.
 // F13 (2026-12-05): ZCT3R6 6자리 타이머 추가 - 기기 이름 ZC6D-xxx (ESP32 B13), 펌웨어 ZCT3R6 V25.
 //     화면 = TC5020 48채널 6바이트 (왼쪽부터 b5 b4 : b3 b2 : b1 b0), 버튼 = ZCT3R6 리모컨(0A 0B) 코드.
 // F12 (2026-12-04): ZH65 양면시계 색 구분 - ZH4W-xxx = ZH65DW 흰색, ZH4R-xxx = ZH65DR 빨강
@@ -47,7 +49,7 @@ const kNus = '6e400001-b5a3-f393-e0a9-e50e24dcca9e';
 const kRx = '6e400002-b5a3-f393-e0a9-e50e24dcca9e'; // 휴대폰 -> 시계 (쓰기)
 const kTx = '6e400003-b5a3-f393-e0a9-e50e24dcca9e'; // 시계 -> 휴대폰 (알림)
 const kPrefixes = ['CT4D', 'CT6D', 'CT6W', 'CT15R', 'ZT4D', 'ZT8D', 'ZH4D', 'ZH4W', 'ZH4R', 'ZC6D'];
-const kAppVersion = 'F13';
+const kAppVersion = 'F14';
 const kRepeat = {'up', 'down', 'left', 'right', 'plus', 'minus', 'su', 'sd'};
 const kPreset = {'F5', 'F6', 'F7', 'F8', 'F9'};
 
@@ -72,6 +74,7 @@ class Prof {
   final Map<String, int?> keys;
   final bool time;
   bool get rgb => name == 'ZT4D'; // F10: ZT3AC RGB 색상 보드
+  bool get lz => name == 'ZC6D'; // F14: ZCT3R6 새 배치
   bool get white => name == 'CT4D' || name == 'ZH4W'; // CT6W 흰색 LED (ZT3AC 는 RGB, 기본 빨강)
   Color get dig => white ? const Color(0xFFF4F6FA) : cLed;
   Color get digOff => white ? const Color(0xFF1C1D20) : cLedOff;
@@ -164,7 +167,7 @@ const pZC6D = Prof('ZC6D', 440.0, [8.0, 72.0, 166.0, 230.0, 324.0, 388.0], [5, 4
   'exit': 0x13, 'mute': 0x00, 'al': 0x29,
   'n1': 0x01, 'n2': 0x02, 'n3': 0x03, 'n4': 0x04, 'n5': 0x05, 'n6': 0x06, 'n7': 0x07, 'n8': 0x08, 'n9': 0x09, 'n0': 0x0A,
   'su': null, 'sd': null, 'plus': null, 'minus': null, 'lap': null, 'lap1': null, 'lap2': null, 'reca': null, 'pwr': 0x0C,
-}, false); // 시각 맞추기 없음 (RTIM / 리모컨으로 맞춤)
+}, true); // F13b: 시각 맞추기 (펌웨어 V26 이상)
 
 Prof profOf(String? n) => (n ?? '').startsWith('ZC6D')
     ? pZC6D
@@ -199,6 +202,7 @@ const cBlue = Color(0xFF2563EB);
 const cYellow = Color(0xFFF0C020);
 const cWhite = Color(0xFFECEEF1);
 const cGreen = Color(0xFF1F9D55);
+const cPurple = Color(0xFF6A1BE6); // F13b: ZC6D 시계 버튼
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -898,7 +902,7 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
             constraints: const BoxConstraints(maxWidth: 520),
             child: ListView(
               padding: const EdgeInsets.fromLTRB(12, 12, 12, 32),
-              children: [
+              children: _p.lz ? _bodyZ(on) : [
                 _topBar(),
                 const SizedBox(height: 10),
                 _face(),
@@ -1053,6 +1057,125 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
         const SizedBox(width: 5),
         Text(t, style: TextStyle(fontSize: big ? 20 : 12, color: const Color(0xFF6B6F77))),
       ]);
+
+  // F13b: ZC6D 배치 (화면 - 시작/리셋 - 설정 - 숫자 - 모드 - 기타)
+  List<Widget> _bodyZ(bool on) => [
+        _topBar(),
+        const SizedBox(height: 10),
+        _face(),
+        const SizedBox(height: 14),
+        Row(children: [
+          Expanded(flex: 14, child: _btn('시작 / 정지', 'ok', bg: cGo, h: 76, fs: 22, bold: true, enabled: on)),
+          const SizedBox(width: 10),
+          Expanded(flex: 10, child: _btn('리셋', 'rst', bg: cStop, h: 76, fs: 22, bold: true, enabled: on)),
+        ]),
+        _title('설정'),
+        _settingsZ(on),
+        const SizedBox(height: 12),
+        _panel('숫자 입력', [
+          _grid(5, [
+            for (var n = 1; n <= 9; n++) _btn('$n', 'n$n', enabled: on),
+            _btn('0', 'n0', enabled: on),
+          ]),
+        ]),
+        _title('모드'),
+        _grid(5, [
+          for (final m in [('F1', cRed), ('F2', cBlue), ('F3', cYellow), ('F4', cWhite), ('F5', cGreen),
+                           ('F6', cGreen), ('F7', cGreen), ('F8', cGreen), ('F9', cGreen)])
+            _mode(m.$1, m.$1, m.$2),
+          _mode('시계', 'clk', cPurple),
+        ]),
+        const SizedBox(height: 12),
+        _panel('기타 기능', [
+          Row(children: [
+            Expanded(child: _raw('큰 화면', _enterBig)),
+            const SizedBox(width: 8),
+            Expanded(child: _raw('리모컨 설정', _settingsSheet)),
+          ]),
+          const SizedBox(height: 8),
+          _raw('휴대폰 시각으로 시계 맞추기', _syncTime, enabled: on),
+        ]),
+        const SizedBox(height: 14),
+        Text('버튼은 IR 리모컨과 같은 동작을 합니다. 화면은 시계 본체에서 받은 그대로 표시됩니다.\n${_p.models}(앱 $kAppVersion)',
+            style: const TextStyle(fontSize: 13, color: cDim)),
+      ];
+
+  // 접지 않는 판 (제목 + 버튼)
+  Widget _panel(String t, List<Widget> kids) => Container(
+        padding: const EdgeInsets.fromLTRB(10, 12, 10, 12),
+        decoration: BoxDecoration(color: cPanel, borderRadius: BorderRadius.circular(14)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Padding(
+              padding: const EdgeInsets.fromLTRB(4, 0, 4, 10),
+              child: Text(t, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15))),
+          ...kids,
+        ]),
+      );
+
+  // F13b: 설정판 3줄 x 5칸  [SHIFT][ ][▲][ ][EXIT] / [SET][◀][OK][▶][MUTE] / [POWER][ ][▼][ ][AL]
+  Widget _settingsZ(bool on) {
+    Widget arrow(IconData i, String id) => Listener(
+          onPointerDown: on ? (_) => _repStart(id) : null,
+          onPointerUp: (_) => _repStop(),
+          onPointerCancel: (_) => _repStop(),
+          child: SizedBox(
+            height: 48,
+            child: FilledButton(
+              style: FilledButton.styleFrom(
+                  backgroundColor: cKey,
+                  foregroundColor: cInk,
+                  disabledBackgroundColor: cKey.withValues(alpha: 0.35),
+                  padding: EdgeInsets.zero,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+              onPressed: on ? () {} : null,
+              child: Icon(i, size: 30),
+            ),
+          ),
+        );
+    final ok = SizedBox(
+      height: 52,
+      child: FilledButton(
+        style: FilledButton.styleFrom(
+            backgroundColor: cGo,
+            foregroundColor: cInk,
+            disabledBackgroundColor: cGo.withValues(alpha: 0.35),
+            padding: EdgeInsets.zero,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+        onPressed: on ? () => _press(_p.keys['ok']!) : null,
+        child: const Text('OK', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
+      ),
+    );
+    final pwr = SizedBox(
+      height: 48,
+      child: FilledButton(
+        style: FilledButton.styleFrom(
+            backgroundColor: _pwrArm ? cStop : cKey,
+            foregroundColor: _pwrArm ? cInk : const Color(0xFFFF3B30),
+            disabledBackgroundColor: cKey.withValues(alpha: 0.35),
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+        onPressed: on ? _power : null,
+        child: Text(_pwrArm ? '한 번 더' : 'POWER', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500)),
+      ),
+    );
+    const gap = SizedBox(width: 6);
+    Widget row(List<Widget> c) => Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+          Expanded(flex: 16, child: c[0]), gap,
+          Expanded(flex: 9, child: c[1]), gap,
+          Expanded(flex: 10, child: c[2]), gap,
+          Expanded(flex: 9, child: c[3]), gap,
+          Expanded(flex: 16, child: c[4]),
+        ]);
+    const e = SizedBox();
+    return Column(children: [
+      row([_btn('SHIFT', 'shift', enabled: on), e, arrow(Icons.arrow_drop_up, 'up'), e, _btn('EXIT', 'exit', enabled: on)]),
+      const SizedBox(height: 8),
+      row([_btn('SET', 'set', enabled: on), arrow(Icons.arrow_left, 'left'), ok, arrow(Icons.arrow_right, 'right'),
+           _btn('MUTE', 'mute', enabled: on)]),
+      const SizedBox(height: 8),
+      row([pwr, e, arrow(Icons.arrow_drop_down, 'down'), e, _btn('AL', 'al', enabled: on)]),
+    ]);
+  }
 
   Widget _title(String t) => Padding(
         padding: const EdgeInsets.fromLTRB(2, 16, 2, 8),
