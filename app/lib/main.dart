@@ -1,3 +1,5 @@
+// F16 (2026-12-06): 새 배치(설정판 위, 숫자 펼침, 모드 아래)를 9016R/9016W 에도 적용. 모드에 F10~F12·F0,
+//     기타 기능에 SU·SD·＋·－·LAP 등 (그 기종에 있는 버튼만).
 // F15 (2026-12-06): SKOC-9016 6자리 타이머 추가 - SK6R-xxx (9016R 빨강) / SK6W-xxx (9016W 흰색), ESP32 B14, 펌웨어 R12.
 //     화면 = 왼쪽부터 b1 b0 : b3 b2 : b5 b4 (CT-4D 와 같은 세그먼트), 버튼 = CT-4D 와 같은 리모컨(00 BF).
 // F14 (2026-12-06): ZC6D 화면 배치 변경 (사용자 Canva 시안) - 설정 버튼을 화면 바로 아래로,
@@ -51,7 +53,7 @@ const kNus = '6e400001-b5a3-f393-e0a9-e50e24dcca9e';
 const kRx = '6e400002-b5a3-f393-e0a9-e50e24dcca9e'; // 휴대폰 -> 시계 (쓰기)
 const kTx = '6e400003-b5a3-f393-e0a9-e50e24dcca9e'; // 시계 -> 휴대폰 (알림)
 const kPrefixes = ['CT4D', 'CT6D', 'CT6W', 'CT15R', 'ZT4D', 'ZT8D', 'ZH4D', 'ZH4W', 'ZH4R', 'ZC6D', 'SK6R', 'SK6W'];
-const kAppVersion = 'F15';
+const kAppVersion = 'F16';
 const kRepeat = {'up', 'down', 'left', 'right', 'plus', 'minus', 'su', 'sd'};
 const kPreset = {'F5', 'F6', 'F7', 'F8', 'F9'};
 
@@ -76,7 +78,7 @@ class Prof {
   final Map<String, int?> keys;
   final bool time;
   bool get rgb => name == 'ZT4D'; // F10: ZT3AC RGB 색상 보드
-  bool get lz => name == 'ZC6D'; // F14: ZCT3R6 새 배치
+  bool get lz => name == 'ZC6D' || name == 'SK6R' || name == 'SK6W'; // F14: ZCT3R6 새 배치
   bool get white => name == 'CT4D' || name == 'ZH4W' || name == 'SK6W'; // CT6W 흰색 LED (ZT3AC 는 RGB, 기본 빨강)
   Color get dig => white ? const Color(0xFFF4F6FA) : cLed;
   Color get digOff => white ? const Color(0xFF1C1D20) : cLedOff;
@@ -1094,13 +1096,22 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
         ]),
         _title('모드'),
         _grid(5, [
-          for (final m in [('F1', cRed), ('F2', cBlue), ('F3', cYellow), ('F4', cWhite), ('F5', cGreen),
-                           ('F6', cGreen), ('F7', cGreen), ('F8', cGreen), ('F9', cGreen)])
-            _mode(m.$1, m.$1, m.$2),
+          ..._only([
+            ('F1', cRed), ('F2', cBlue), ('F3', cYellow), ('F4', cWhite), ('F5', cGreen),
+            ('F6', cGreen), ('F7', cGreen), ('F8', cGreen), ('F9', cGreen), ('F10', cWhite),
+            ('F11', cYellow), ('F12', cWhite), ('F0', cKey),
+          ].map((m) => (m.$1, _mode(m.$1, m.$1, m.$2)))),
           _mode('시계', 'clk', cPurple),
         ]),
         const SizedBox(height: 12),
         _panel('기타 기능', [
+          if (_only([('su', _e), ('sd', _e), ('plus', _e), ('minus', _e), ('lap', _e), ('lap1', _e), ('lap2', _e), ('reca', _e)]).isNotEmpty) ...[
+            _grid(4, _only([
+              ('su', 'SU'), ('sd', 'SD'), ('plus', '＋'), ('minus', '－'),
+              ('lap', 'LAP'), ('lap1', 'LAP1'), ('lap2', 'LAP2'), ('reca', 'RECA'),
+            ].map((b) => (b.$1, _btn(b.$2, b.$1, enabled: on))))),
+            const SizedBox(height: 8),
+          ],
           Row(children: [
             Expanded(child: _raw('큰 화면', _enterBig)),
             const SizedBox(width: 8),
@@ -1113,6 +1124,8 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
         Text('버튼은 IR 리모컨과 같은 동작을 합니다. 화면은 시계 본체에서 받은 그대로 표시됩니다.\n${_p.models}(앱 $kAppVersion)',
             style: const TextStyle(fontSize: 13, color: cDim)),
       ];
+
+  static const Widget _e = SizedBox();
 
   // 접지 않는 판 (제목 + 버튼)
   Widget _panel(String t, List<Widget> kids) => Container(
