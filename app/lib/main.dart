@@ -1,3 +1,5 @@
+// F20 (2026-12-07): 맨 위 제목도 괄호 부분을 숨김 (예: 6자리타이머(CT-6D) -> 6자리타이머)
+// F19 (2026-12-07): 모델 고르기·타이머 고르기 목록에서 제목의 괄호 부분 (CT-6D) 등을 숨김 (구매자용)
 // F18 (2026-12-07): ESP32 B16 통합판 대응 - 리모컨 설정 '모델(제품) 바꾸기' (AA 11 01 n), 연결 직후 모델 묻기 (AA 11 00)로
 //   화면 자동 선택, 모델 미설정 모듈 BTRM-xxx 도 목록에 나오고 연결하면 모델 고르기 창이 뜸.
 // F17 (2026-12-07): ZCT8R 6자리 대형타이머 추가 - ZC8R-xxx (ESP32 B15, 펌웨어 R05), 9016 과 같은 화면 바이트·버튼.
@@ -56,7 +58,7 @@ const kNus = '6e400001-b5a3-f393-e0a9-e50e24dcca9e';
 const kRx = '6e400002-b5a3-f393-e0a9-e50e24dcca9e'; // 휴대폰 -> 시계 (쓰기)
 const kTx = '6e400003-b5a3-f393-e0a9-e50e24dcca9e'; // 시계 -> 휴대폰 (알림)
 const kPrefixes = ['CT4D', 'CT6D', 'CT6W', 'CT15R', 'ZT4D', 'ZT8D', 'ZH4D', 'ZH4W', 'ZH4R', 'ZC6D', 'SK6R', 'SK6W', 'ZC8R', 'BTRM'];
-const kAppVersion = 'F18';
+const kAppVersion = 'F20';
 const kRepeat = {'up', 'down', 'left', 'right', 'plus', 'minus', 'su', 'sd'};
 const kPreset = {'F5', 'F6', 'F7', 'F8', 'F9'};
 
@@ -190,6 +192,9 @@ final List<(Prof, String)> kModels = [
   (pZH4W, 'ZH65DW 흰색'), (pZH4R, 'ZH65DR 빨강'), (pZC6D, 'ZCT3R6'), (pSK6R, '9016R 빨강'),
   (pSK6W, '9016W 흰색'), (pZC8R, 'ZCT8R 대형'),
 ]; // kModels[n-1] = 모델 n
+
+// F19: 목록에 보일 제목 - 괄호 (CT-6D) 등을 뺌
+String plainTitle(Prof p) => p.title.replaceAll(RegExp(r'\s*\(.*?\)'), '');
 
 Prof profOf(String? n) => (n ?? '').startsWith('ZC8R')
     ? pZC8R
@@ -463,7 +468,7 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
             ListTile(
               leading: const Icon(Icons.bluetooth, color: cBtOn),
               title: Text(_shortName(d.name) ?? d.deviceId),
-              subtitle: Text('${d.name ?? ''}  ${(d.name ?? '').startsWith('BTRM') ? '모델 미설정' : profOf(d.name).title}', style: const TextStyle(color: cDim)),
+              subtitle: Text('${d.name ?? ''}  ${(d.name ?? '').startsWith('BTRM') ? '모델 미설정' : plainTitle(profOf(d.name))}', style: const TextStyle(color: cDim)),
               onTap: () => Navigator.pop(c, d),
             ),
           const SizedBox(height: 8),
@@ -549,7 +554,7 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
               ListTile(
                 dense: true,
                 leading: Text('$i', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
-                title: Text(kModels[i - 1].$1.title),
+                title: Text(plainTitle(kModels[i - 1].$1)),
                 subtitle: Text(kModels[i - 1].$2, style: const TextStyle(color: cDim)),
                 trailing: i == _devModel ? const Icon(Icons.check, color: cBtOn) : null,
                 onTap: () => Navigator.pop(c, i),
@@ -1092,7 +1097,7 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
       const SizedBox(width: 10),
       Expanded(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(_p.title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+          Text(plainTitle(_p), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
           Row(children: [
             Flexible(child: Text(_status, style: const TextStyle(fontSize: 14, color: cDim), overflow: TextOverflow.ellipsis)),
             if (_connected && _lkHas)
