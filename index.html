@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <meta name="theme-color" content="#111214">
 <title>타이머 리모컨 (CT-4D / CT-6D / ZT-4D / ZT8AC)</title>
+<!-- A20 2026-12-07: ZCT8R 6자리 대형타이머 추가 - ZC8R-xxx (ESP32 B15, 펌웨어 R05), 9016 과 같은 화면 바이트 -->
 <!-- A19 2026-12-06: 새 배치를 9016R/9016W 에도 적용 (모드 F10~F12·F0, 기타 기능에 SU·SD 등) -->
 <!-- A18 2026-12-06: SKOC-9016 6자리 타이머 추가 - SK6R-xxx (9016R 빨강) / SK6W-xxx (9016W 흰색), ESP32 B14, 펌웨어 R12 -->
 <!-- A17 2026-12-06: ZC6D 화면 배치 (Canva 시안) - 설정판 위로, 숫자 펼침, 모드 아래, POWER 설정판, 기타 기능에 시계 맞추기 -->
@@ -153,7 +154,7 @@ body.lz #bTime{grid-column:auto}
 <div class="face stale" id="face">
   <svg id="disp" viewBox="0 0 300 112" aria-label="시계 화면"></svg>
   <div class="leds" id="leds"></div>
-  <div id="msg">위쪽 <b>&nbsp;연결&nbsp;</b> 을 누르고 타이머(CT4D · CT6D · ZT4D · ZT8D · ZH4W · ZH4R · ZC6D · SK6R · SK6W)를 고르세요</div>
+  <div id="msg">위쪽 <b>&nbsp;연결&nbsp;</b> 을 누르고 타이머(CT4D · CT6D · ZT4D · ZT8D · ZH4W · ZH4R · ZC6D · SK6R · SK6W · ZC8R)를 고르세요</div>
 </div>
 
 <div class="main">
@@ -277,7 +278,8 @@ PROF.SK6R=Object.assign({},PROF.CT4D,{name:'SK6R',title:'6자리타이머(9016R)
   colons:[[150,40,2,0x80],[146,76,2,0x80],[308,40,2,0x80],[304,76,2,0x80]],
   leds:[['PM',3,0x80],['READY',5,0x80],['반복',1,0x80],['MUTE',0,0x80],['BT',4,0x80]]});   /* A18 */
 PROF.SK6W=Object.assign({},PROF.SK6R,{name:'SK6W',title:'6자리타이머(9016W)',models:'SKOC-9016 · 9016W 흰색 '});
-const profOf=n=>/^SK6W/.test(n||'')?PROF.SK6W:/^SK6/.test(n||'')?PROF.SK6R:/^ZC6D/.test(n||'')?PROF.ZC6D:/^CT(6D|15R)/.test(n||'')?PROF.CT6D:/^ZT4D/.test(n||'')?PROF.ZT4D:/^ZT8D/.test(n||'')?PROF.ZT8D:/^ZH4R/.test(n||'')?PROF.ZH4R:/^ZH4/.test(n||'')?PROF.ZH4W:PROF.CT4D;
+PROF.ZC8R=Object.assign({},PROF.SK6R,{name:'ZC8R',title:'6자리 대형타이머(ZCT8R)',models:'ZCT8R 대형 '});   /* A20 */
+const profOf=n=>/^ZC8R/.test(n||'')?PROF.ZC8R:/^SK6W/.test(n||'')?PROF.SK6W:/^SK6/.test(n||'')?PROF.SK6R:/^ZC6D/.test(n||'')?PROF.ZC6D:/^CT(6D|15R)/.test(n||'')?PROF.CT6D:/^ZT4D/.test(n||'')?PROF.ZT4D:/^ZT8D/.test(n||'')?PROF.ZT8D:/^ZH4R/.test(n||'')?PROF.ZH4R:/^ZH4/.test(n||'')?PROF.ZH4W:PROF.CT4D;
 
 /* ---------- 7세그먼트 그리기 ---------- */
 const H=(y)=>`M10,${y}L15,${y-5}L45,${y-5}L50,${y}L45,${y+5}L15,${y+5}Z`;
@@ -297,7 +299,7 @@ function setProfile(p){
   $('leds').innerHTML=p.leds.map(([n],i)=>n==='BT'?`<span>${BT}</span>`:`<span><i id="L${i}"></i>${n}</span>`).join('');
   document.querySelectorAll('button[data-id]').forEach(b=>b.classList.toggle('hide',p.keys[b.dataset.id]==null));
   $('bTime').classList.toggle('hide',!p.time);
-  layoutZ(p.name==='ZC6D'||p.name==='SK6R'||p.name==='SK6W');
+  layoutZ(p.name==='ZC6D'||p.name==='SK6R'||p.name==='SK6W'||p.name==='ZC8R');
   $('ttl').textContent=p.title;
   $('models').textContent=p.models||'';
   document.title=p.title;
@@ -548,7 +550,7 @@ $('conn').addEventListener('click',async()=>{
   /* 이 페이지에서 전에 연결했던 기기가 있으면 목록 없이 바로 다시 연결 */
   if(dev){try{want=true;await link();return;}catch(e){want=false;}}
   try{
-    const d=await navigator.bluetooth.requestDevice({filters:[{namePrefix:'CT4D'},{namePrefix:'CT6D'},{namePrefix:'CT6W'},{namePrefix:'CT15R'},{namePrefix:'ZT4D'},{namePrefix:'ZT8D'},{namePrefix:'ZH4D'},{namePrefix:'ZH4W'},{namePrefix:'ZH4R'},{namePrefix:'ZC6D'},{namePrefix:'SK6R'},{namePrefix:'SK6W'}],optionalServices:[NUS]});
+    const d=await navigator.bluetooth.requestDevice({filters:[{namePrefix:'CT4D'},{namePrefix:'CT6D'},{namePrefix:'CT6W'},{namePrefix:'CT15R'},{namePrefix:'ZT4D'},{namePrefix:'ZT8D'},{namePrefix:'ZH4D'},{namePrefix:'ZH4W'},{namePrefix:'ZH4R'},{namePrefix:'ZC6D'},{namePrefix:'SK6R'},{namePrefix:'SK6W'},{namePrefix:'ZC8R'}],optionalServices:[NUS]});
     if(d!==dev){d.addEventListener('gattserverdisconnected',lost);dev=d;}
     want=true;await link();
   }catch(e){
