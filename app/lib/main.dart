@@ -1,3 +1,5 @@
+// F18 (2026-12-07): ESP32 B16 통합판 대응 - 리모컨 설정 '모델(제품) 바꾸기' (AA 11 01 n), 연결 직후 모델 묻기 (AA 11 00)로
+//   화면 자동 선택, 모델 미설정 모듈 BTRM-xxx 도 목록에 나오고 연결하면 모델 고르기 창이 뜸.
 // F17 (2026-12-07): ZCT8R 6자리 대형타이머 추가 - ZC8R-xxx (ESP32 B15, 펌웨어 R05), 9016 과 같은 화면 바이트·버튼.
 // F16 (2026-12-06): 새 배치(설정판 위, 숫자 펼침, 모드 아래)를 9016R/9016W 에도 적용. 모드에 F10~F12·F0,
 //     기타 기능에 SU·SD·＋·－·LAP 등 (그 기종에 있는 버튼만).
@@ -53,8 +55,8 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 const kNus = '6e400001-b5a3-f393-e0a9-e50e24dcca9e';
 const kRx = '6e400002-b5a3-f393-e0a9-e50e24dcca9e'; // 휴대폰 -> 시계 (쓰기)
 const kTx = '6e400003-b5a3-f393-e0a9-e50e24dcca9e'; // 시계 -> 휴대폰 (알림)
-const kPrefixes = ['CT4D', 'CT6D', 'CT6W', 'CT15R', 'ZT4D', 'ZT8D', 'ZH4D', 'ZH4W', 'ZH4R', 'ZC6D', 'SK6R', 'SK6W', 'ZC8R'];
-const kAppVersion = 'F17';
+const kPrefixes = ['CT4D', 'CT6D', 'CT6W', 'CT15R', 'ZT4D', 'ZT8D', 'ZH4D', 'ZH4W', 'ZH4R', 'ZC6D', 'SK6R', 'SK6W', 'ZC8R', 'BTRM'];
+const kAppVersion = 'F18';
 const kRepeat = {'up', 'down', 'left', 'right', 'plus', 'minus', 'su', 'sd'};
 const kPreset = {'F5', 'F6', 'F7', 'F8', 'F9'};
 
@@ -181,6 +183,13 @@ const pZC6D = Prof('ZC6D', 440.0, [8.0, 72.0, 166.0, 230.0, 324.0, 388.0], [5, 4
   'n1': 0x01, 'n2': 0x02, 'n3': 0x03, 'n4': 0x04, 'n5': 0x05, 'n6': 0x06, 'n7': 0x07, 'n8': 0x08, 'n9': 0x09, 'n0': 0x0A,
   'su': null, 'sd': null, 'plus': null, 'minus': null, 'lap': null, 'lap1': null, 'lap2': null, 'reca': null, 'pwr': 0x0C,
 }, true); // F13b: 시각 맞추기 (펌웨어 V26 이상)
+
+// F18: ESP32 B16 모델 번호 -> 화면 (번호는 B16 스케치 모델 표와 같음, 0 = 미설정)
+final List<(Prof, String)> kModels = [
+  (pCT6D, 'CT15R 등 6자리'), (pCT4D, 'CT6W 4자리'), (pZT4D, 'ZT3AC · ZH65C'), (pZT8D, 'ZT8AC'),
+  (pZH4W, 'ZH65DW 흰색'), (pZH4R, 'ZH65DR 빨강'), (pZC6D, 'ZCT3R6'), (pSK6R, '9016R 빨강'),
+  (pSK6W, '9016W 흰색'), (pZC8R, 'ZCT8R 대형'),
+]; // kModels[n-1] = 모델 n
 
 Prof profOf(String? n) => (n ?? '').startsWith('ZC8R')
     ? pZC8R
@@ -454,7 +463,7 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
             ListTile(
               leading: const Icon(Icons.bluetooth, color: cBtOn),
               title: Text(_shortName(d.name) ?? d.deviceId),
-              subtitle: Text('${d.name ?? ''}  ${profOf(d.name).title}', style: const TextStyle(color: cDim)),
+              subtitle: Text('${d.name ?? ''}  ${(d.name ?? '').startsWith('BTRM') ? '모델 미설정' : profOf(d.name).title}', style: const TextStyle(color: cDim)),
               onTap: () => Navigator.pop(c, d),
             ),
           const SizedBox(height: 8),
@@ -466,15 +475,8 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
   // 실제 연결 + 알림 켜기
   Future<void> _link1() async {
     final d = _dev!;
-    final p = profOf(d.name);
-    if (p != _p) {
-      setState(() {
-        _p = p;
-        _frame = List.filled(6, 0);
-      });
-      SharedPreferences.getInstance().then((pr) => pr.setString('prof', p.name));
-      _loadPresets();
-    }
+    _useProf(profOf(d.name));
+    _devModel = -1;
     _setStatus('연결 중…', Link.connecting);
     _lkHas = false;
     _lkOk = true;
@@ -494,7 +496,81 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
     _rx = rx;
     _setStatus('연결됨 · ${_label()}', Link.connected);
     WakelockPlus.enable();
+    await _send(_pkt(0x11, [])); // F18: 모델 묻기 (B16 이상만 대답)
     _key(0xFE); // 핑: 시계가 지금 화면을 바로 보냄
+  }
+
+  void _useProf(Prof p) {
+    if (p == _p) return;
+    setState(() {
+      _p = p;
+      _frame = List.filled(6, 0);
+    });
+    SharedPreferences.getInstance().then((pr) => pr.setString('prof', p.name));
+    _loadPresets();
+  }
+
+  // F18: ESP32 가 알려 준 모델 번호 (AA 11 01 n sum)
+  int _devModel = -1; // -1 = 모름 (B15 이하 모듈)
+  bool _choosing = false;
+  void _onModel(int n) {
+    _devModel = n;
+    if (n >= 1 && n <= kModels.length) {
+      _useProf(kModels[n - 1].$1);
+    } else if (n == 0) {
+      Future.delayed(const Duration(milliseconds: 300), _chooseModel);
+    }
+  }
+
+  Future<void> _chooseModel() async {
+    if (_choosing || !_connected || !mounted) return;
+    if (_lkHas && !_lkOk) {
+      _askPin();
+      return;
+    }
+    _choosing = true;
+    final n = await showModalBottomSheet<int>(
+      context: context,
+      backgroundColor: cPanel,
+      isScrollControlled: true,
+      builder: (c) => SafeArea(
+        child: SingleChildScrollView(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(children: [
+                  const Text('모델(제품) 고르기', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
+                  if (_devModel == 0)
+                    const Padding(
+                        padding: EdgeInsets.only(top: 6),
+                        child: Text('이 리모컨 모듈은 아직 제품이 정해지지 않았습니다', style: TextStyle(color: cDim))),
+                ])),
+            for (var i = 1; i <= kModels.length; i++)
+              ListTile(
+                dense: true,
+                leading: Text('$i', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+                title: Text(kModels[i - 1].$1.title),
+                subtitle: Text(kModels[i - 1].$2, style: const TextStyle(color: cDim)),
+                trailing: i == _devModel ? const Icon(Icons.check, color: cBtOn) : null,
+                onTap: () => Navigator.pop(c, i),
+              ),
+            const SizedBox(height: 8),
+          ]),
+        ),
+      ),
+    );
+    _choosing = false;
+    if (n == null || !mounted) return;
+    if (n == _devModel) {
+      _setStatus('이미 ${kModels[n - 1].$2} 입니다', _link);
+      return;
+    }
+    if (_devModel < 0) {
+      _setStatus('이 모듈은 모델 바꾸기를 지원하지 않습니다 (ESP32 B16 이상 필요)', _link);
+      return;
+    }
+    await _send(_pkt(0x11, [n]));
+    _setStatus('모델 저장 (${kModels[n - 1].$2}) - 모듈이 다시 시작합니다', _link);
   }
 
   void _lost() {
@@ -551,7 +627,7 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
       if (_buf.length < 3) return;
       final len = _buf[2];
       final t = _buf[1];
-      if (!((t == 0x0D && len >= 1 && len <= 12) || (t == 0x0E && len >= 3 && len <= 40))) {
+      if (!((t == 0x0D && len >= 1 && len <= 12) || (t == 0x0E && len >= 3 && len <= 40) || (t == 0x11 && len == 1))) {
         _buf.removeAt(0);
         continue;
       }
@@ -560,6 +636,12 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
       var sum = 0;
       for (var i = 1; i < need - 1; i++) {
         sum = (sum + _buf[i]) & 0xFF;
+      }
+      if (sum == _buf[need - 1] && t == 0x11) {
+        final m = _buf[3];
+        _buf.removeRange(0, need);
+        _onModel(m);
+        continue;
       }
       if (sum == _buf[need - 1] && t == 0x0E) {
         final d = _buf.sublist(3, need - 1);
@@ -693,6 +775,20 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
                   leading: const Icon(Icons.lock_open),
                   title: const Text('비밀번호 없애기'),
                   onTap: () => Navigator.pop(c, 4)),
+            ListTile(
+                enabled: _connected,
+                leading: const Icon(Icons.category_outlined),
+                title: const Text('모델(제품) 바꾸기'),
+                subtitle: Text(
+                    !_connected
+                        ? '연결 후 사용'
+                        : _devModel > 0
+                            ? '지금: ${_devModel}번 ${kModels[_devModel - 1].$2}'
+                            : _devModel == 0
+                                ? '지금: 미설정'
+                                : 'ESP32 B16 이상에서 사용',
+                    style: const TextStyle(color: cDim)),
+                onTap: () => Navigator.pop(c, 5)),
             SwitchListTile(
               secondary: const Icon(Icons.near_me),
               title: const Text('근처 오면 자동 연결'),
@@ -746,6 +842,8 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
       _send(_pkt(0x0F, a.codeUnits.map((c) => c - 48).toList()));
     } else if (what == 4) {
       _send(_pkt(0x0F, []));
+    } else if (what == 5) {
+      _chooseModel();
     }
   }
 
