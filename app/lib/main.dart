@@ -1,3 +1,4 @@
+// F17 (2026-12-07): ZCT8R 6자리 대형타이머 추가 - ZC8R-xxx (ESP32 B15, 펌웨어 R05), 9016 과 같은 화면 바이트·버튼.
 // F16 (2026-12-06): 새 배치(설정판 위, 숫자 펼침, 모드 아래)를 9016R/9016W 에도 적용. 모드에 F10~F12·F0,
 //     기타 기능에 SU·SD·＋·－·LAP 등 (그 기종에 있는 버튼만).
 // F15 (2026-12-06): SKOC-9016 6자리 타이머 추가 - SK6R-xxx (9016R 빨강) / SK6W-xxx (9016W 흰색), ESP32 B14, 펌웨어 R12.
@@ -52,8 +53,8 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 const kNus = '6e400001-b5a3-f393-e0a9-e50e24dcca9e';
 const kRx = '6e400002-b5a3-f393-e0a9-e50e24dcca9e'; // 휴대폰 -> 시계 (쓰기)
 const kTx = '6e400003-b5a3-f393-e0a9-e50e24dcca9e'; // 시계 -> 휴대폰 (알림)
-const kPrefixes = ['CT4D', 'CT6D', 'CT6W', 'CT15R', 'ZT4D', 'ZT8D', 'ZH4D', 'ZH4W', 'ZH4R', 'ZC6D', 'SK6R', 'SK6W'];
-const kAppVersion = 'F16';
+const kPrefixes = ['CT4D', 'CT6D', 'CT6W', 'CT15R', 'ZT4D', 'ZT8D', 'ZH4D', 'ZH4W', 'ZH4R', 'ZC6D', 'SK6R', 'SK6W', 'ZC8R'];
+const kAppVersion = 'F17';
 const kRepeat = {'up', 'down', 'left', 'right', 'plus', 'minus', 'su', 'sd'};
 const kPreset = {'F5', 'F6', 'F7', 'F8', 'F9'};
 
@@ -78,18 +79,18 @@ class Prof {
   final Map<String, int?> keys;
   final bool time;
   bool get rgb => name == 'ZT4D'; // F10: ZT3AC RGB 색상 보드
-  bool get lz => name == 'ZC6D' || name == 'SK6R' || name == 'SK6W'; // F14: ZCT3R6 새 배치
+  bool get lz => name == 'ZC6D' || name == 'SK6R' || name == 'SK6W' || name == 'ZC8R'; // F14: ZCT3R6 새 배치
   bool get white => name == 'CT4D' || name == 'ZH4W' || name == 'SK6W'; // CT6W 흰색 LED (ZT3AC 는 RGB, 기본 빨강)
   Color get dig => white ? const Color(0xFFF4F6FA) : cLed;
   Color get digOff => white ? const Color(0xFF1C1D20) : cLedOff;
-  String get title => name == 'SK6R' ? '6자리타이머(9016R)' : name == 'SK6W' ? '6자리타이머(9016W)' : name == 'ZC6D' ? '6자리타이머(ZCT3R6)' : name == 'CT6D' ? '6자리타이머(CT-6D)' : name == 'ZT4D'
+  String get title => name == 'ZC8R' ? '6자리 대형타이머(ZCT8R)' : name == 'SK6R' ? '6자리타이머(9016R)' : name == 'SK6W' ? '6자리타이머(9016W)' : name == 'ZC6D' ? '6자리타이머(ZCT3R6)' : name == 'CT6D' ? '6자리타이머(CT-6D)' : name == 'ZT4D'
           ? '4자리타이머(ZT-4D)'
           : name == 'ZT8D'
               ? '4자리타이머(ZT8AC)'
               : name == 'ZH4W'
                   ? '4자리 양면시계(ZH65DW)'
                   : name == 'ZH4R' ? '4자리 양면시계(ZH65DR)' : '4자리타이머(CT-4D)';
-  String get models => name == 'SK6R' ? 'SKOC-9016 · 9016R 빨강 ' : name == 'SK6W' ? 'SKOC-9016 · 9016W 흰색 ' : name == 'ZC6D' ? 'ZCT3R6 ' : name == 'CT6D'
+  String get models => name == 'ZC8R' ? 'ZCT8R 대형 ' : name == 'SK6R' ? 'SKOC-9016 · 9016R 빨강 ' : name == 'SK6W' ? 'SKOC-9016 · 9016W 흰색 ' : name == 'ZC6D' ? 'ZCT3R6 ' : name == 'CT6D'
       ? 'CT15R · CT23C · CT5C · CT5GL · FPCT5R 공용 '
       : name == 'ZT4D' ? 'ZT3AC · ZH65C 공용 ' : name == 'ZT8D' ? 'ZT8AC ' : name == 'ZH4W' ? 'ZH65DW · 흰색 ' : name == 'ZH4R' ? 'ZH65DR · 빨강 ' : '';
 }
@@ -109,6 +110,8 @@ final pSK6R = Prof('SK6R', 440.0, [8.0, 72.0, 166.0, 230.0, 324.0, 388.0], [1, 0
     [(150.0, 40.0, 2, 0x80), (146.0, 76.0, 2, 0x80), (308.0, 40.0, 2, 0x80), (304.0, 76.0, 2, 0x80)],
     [('PM', 3, 0x80), ('READY', 5, 0x80), ('반복', 1, 0x80), ('MUTE', 0, 0x80), ('BT', 4, 0x80)], pCT4D.keys, true);
 final pSK6W = Prof('SK6W', pSK6R.w, pSK6R.xs, pSK6R.order, pSK6R.seg, pSK6R.colons, pSK6R.leds, pCT4D.keys, true);
+// F17: ZCT8R = 9016 과 같은 바이트 (펌웨어가 9016 순서로 보냄)
+final pZC8R = Prof('ZC8R', pSK6R.w, pSK6R.xs, pSK6R.order, pSK6R.seg, pSK6R.colons, pSK6R.leds, pCT4D.keys, true);
 
 // F11: ZH65DW 4자리 양면시계 (실제 출력 6바이트, 회전 전)
 const pZH4W = Prof('ZH4W', 300.0, [8.0, 72.0, 170.0, 234.0], [2, 3, 4, 5], [_zs, _zs, _zs, _zs],
@@ -179,7 +182,9 @@ const pZC6D = Prof('ZC6D', 440.0, [8.0, 72.0, 166.0, 230.0, 324.0, 388.0], [5, 4
   'su': null, 'sd': null, 'plus': null, 'minus': null, 'lap': null, 'lap1': null, 'lap2': null, 'reca': null, 'pwr': 0x0C,
 }, true); // F13b: 시각 맞추기 (펌웨어 V26 이상)
 
-Prof profOf(String? n) => (n ?? '').startsWith('SK6W')
+Prof profOf(String? n) => (n ?? '').startsWith('ZC8R')
+    ? pZC8R
+    : (n ?? '').startsWith('SK6W')
     ? pSK6W
     : (n ?? '').startsWith('SK6')
     ? pSK6R
@@ -302,6 +307,7 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
         if (v == 'ZC6D') _p = pZC6D;
         if (v == 'SK6R') _p = pSK6R;
         if (v == 'SK6W') _p = pSK6W;
+        if (v == 'ZC8R') _p = pZC8R;
         _autoOn = pr.getBool('autoOn') ?? true;
       });
       _loadPresets();
