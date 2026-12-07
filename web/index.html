@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <meta name="theme-color" content="#111214">
 <title>타이머 리모컨 (CT-4D / CT-6D / ZT-4D / ZT8AC)</title>
+<!-- A22 2026-12-07: 맨 위 제목·탭 이름에서 괄호 부분 숨김 (예: 6자리타이머(CT-6D) -> 6자리타이머) -->
 <!-- A21 2026-12-07: ESP32 B16 통합판 대응 - 리모컨 설정 4 = 모델 바꾸기 (AA 11 01 n), 연결 직후 모델 묻기 (AA 11 00) 로 화면 자동 선택,
      모델 미설정 모듈 BTRM-xxx 도 목록에 나오고 연결하면 모델 고르기 창이 뜸 -->
 <!-- A20 2026-12-07: ZCT8R 6자리 대형타이머 추가 - ZC8R-xxx (ESP32 B15, 펌웨어 R05), 9016 과 같은 화면 바이트 -->
@@ -218,7 +219,7 @@ body.lz #bTime{grid-column:auto}
   <div class="row"><button id="mNo">취소</button><button id="mYes" class="ok">확인</button></div>
 </div></div>
 
-<p class="note">버튼은 IR 리모컨과 같은 동작을 합니다. 화면은 시계 본체에서 받은 그대로 표시됩니다.<br><span id="models"></span>(앱 A21)</p>
+<p class="note">버튼은 IR 리모컨과 같은 동작을 합니다. 화면은 시계 본체에서 받은 그대로 표시됩니다.<br><span id="models"></span>(앱 A22)</p>
 
 <script>
 {
@@ -306,9 +307,9 @@ function setProfile(p){
   document.querySelectorAll('button[data-id]').forEach(b=>b.classList.toggle('hide',p.keys[b.dataset.id]==null));
   $('bTime').classList.toggle('hide',!p.time);
   layoutZ(p.name==='ZC6D'||p.name==='SK6R'||p.name==='SK6W'||p.name==='ZC8R');
-  $('ttl').textContent=p.title;
+  $('ttl').textContent=p.title.replace(/\s*\(.*?\)/g,'');
   $('models').textContent=p.models||'';
-  document.title=p.title;
+  document.title=p.title.replace(/\s*\(.*?\)/g,'');
   try{localStorage.setItem('prof',p.name);}catch(e){}
   if(typeof presetLabels==='function')presetLabels();
   draw(lastFrame||[0,0,0,0,0,0]);
