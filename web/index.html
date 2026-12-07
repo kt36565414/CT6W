@@ -4,7 +4,25 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <meta name="theme-color" content="#111214">
-<title>타이머 리모컨 (CT-4D / CT-6D / ZT-4D)</title>
+<title>타이머 리모컨 (CT-4D / CT-6D / ZT-4D / ZT8AC)</title>
+<!-- A21 2026-12-07: ESP32 B16 통합판 대응 - 리모컨 설정 4 = 모델 바꾸기 (AA 11 01 n), 연결 직후 모델 묻기 (AA 11 00) 로 화면 자동 선택,
+     모델 미설정 모듈 BTRM-xxx 도 목록에 나오고 연결하면 모델 고르기 창이 뜸 -->
+<!-- A20 2026-12-07: ZCT8R 6자리 대형타이머 추가 - ZC8R-xxx (ESP32 B15, 펌웨어 R05), 9016 과 같은 화면 바이트 -->
+<!-- A19 2026-12-06: 새 배치를 9016R/9016W 에도 적용 (모드 F10~F12·F0, 기타 기능에 SU·SD 등) -->
+<!-- A18 2026-12-06: SKOC-9016 6자리 타이머 추가 - SK6R-xxx (9016R 빨강) / SK6W-xxx (9016W 흰색), ESP32 B14, 펌웨어 R12 -->
+<!-- A17 2026-12-06: ZC6D 화면 배치 (Canva 시안) - 설정판 위로, 숫자 펼침, 모드 아래, POWER 설정판, 기타 기능에 시계 맞추기 -->
+<!-- A16 2026-12-05: ZCT3R6 6자리 타이머 추가 - 기기 이름 ZC6D-xxx (ESP32 B13), 펌웨어 ZCT3R6 V25 이상 -->
+<!-- A15 2026-12-04: ZH65 양면시계 색 구분 - ZH4W-xxx = ZH65DW 흰색, ZH4R-xxx = ZH65DR 빨강 (예전 ZH4D- 는 ZH65DW) -->
+<!-- A14 2026-12-04: ZH65DW 4자리 양면시계 추가 - 기기 이름 ZH4D-xxx (ESP32 B11), 펌웨어 C17 이상.
+     화면 z0 표시등(AM 01 PM 02 RTIM 04 GPS 08 알람 10 정시 20), z1 콜론(위 80 아래 40),
+     z2..z5 숫자 (a02 b04 c10 d20 e40 f01 g08). 버튼 = CT-4D 코드 -->
+<!-- A13 2026-12-04: ZT-4D(ZT3AC R08) RGB 색 표시 - 화면 패킷 AA 0D 08 ... 시색 분색
+     1 빨강 2 초록 3 파랑 4 노랑 5 청록 6 자홍 7 흰색. 시 2자리 = 시색, 분 2자리·콜론·PM(LD2) = 분색 -->
+<!-- A12 2026-12-04: CT-4D(CT6W) 는 실제 제품처럼 숫자를 흰색으로 (ZT3AC 는 RGB, 기본 빨강) (표시등은 빨강 그대로) -->
+<!-- A11 2026-12-03: ZT8AC 추가 - 기기 이름 ZT8D-xxx (ESP32 B9) -> 4자리타이머(ZT8AC), 펌웨어 ZT8AC R93 이상.
+     화면 = LED 드라이버 48채널 (b0=채널0~7 ... b5=40~47). 숫자 b4 b5 : b2 b3 (CT-4D 와 같은 세그먼트 비트)
+     콜론 b2.7, AM b4.7, PM b5.7, READY b1.5, 부저 b1.4, 반복 b1.2, GPS/RTIM 동기 b1.3
+     버튼 코드 = CT-6D 와 같음 + F12 52, LAP1 23, LAP2 41 -->
 <!-- A10 2026-12-02: ZT 4자리 계열 추가 - 기기 이름 ZT4D-xxx (ESP32 B8) -> 4자리타이머(ZT-4D)
      ZT3AC · ZH65C 공용 (펌웨어 ZT3AC R07 이상). 숫자 배치·버튼 코드는 CT-4D 와 같고
      표시 LED 자리만 다름: 콜론 b2.7, AM/F4 b1.7, PM b3.7, MUTE b0.7, READY b5.7, 동기(LD7) b4.7 -->
@@ -50,8 +68,8 @@ button:disabled{opacity:.35}
 .face.stale svg{opacity:.35}
 .hide{display:none!important}
 #disp{display:block;width:100%;height:auto}
-.seg{fill:var(--ledoff)}
-.seg.on{fill:var(--led);filter:drop-shadow(0 0 3px #ff2a1a99)}
+.seg{fill:var(--digoff,var(--ledoff))}
+.seg.on{fill:var(--dig,var(--led));filter:drop-shadow(0 0 3px var(--dig,#ff2a1a99))}
 .leds{display:flex;justify-content:center;align-items:center;gap:22px;min-height:22px;margin-top:8px;font-size:12px;color:#6b6f77}
 .leds span{display:flex;align-items:center;gap:5px}
 .leds i{width:9px;height:9px;border-radius:50%;background:var(--ledoff)}
@@ -109,6 +127,20 @@ body.big #face{position:fixed;inset:0;border-radius:0;display:flex;flex-directio
 body.big #disp{max-height:78vh}
 body.big .leds{font-size:2.4vmin;gap:4vmin}
 body.big .leds i{width:2vmin;height:2vmin}
+/* A17: ZC6D 배치 */
+.setz{display:grid;grid-template-columns:1.6fr .9fr 1fr .9fr 1.6fr;gap:8px 6px;align-items:center}
+.setz [data-id=up],.setz [data-id=down],.setz [data-id=left],.setz [data-id=right]{font-size:22px;padding:0}
+.setz .okz{background:var(--go);font-size:24px;font-weight:800;min-height:52px}
+.setz #bPWR{min-height:48px;width:100%}
+#pwrSlot{display:grid}
+body.lz #bPWR{color:#ff3b30}
+body.lz #bPWR.arm{color:#fff}
+body.lz #gMode [data-id=clk]{grid-column:auto;background:#6a1be6;color:#fff}
+body.lz #dNum summary{pointer-events:none}
+body.lz #dNum summary::after{content:""}
+body.lz #dEtc .tools{margin-top:0}
+body.lz #etcRow{grid-template-columns:1fr}
+body.lz #bTime{grid-column:auto}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -124,7 +156,7 @@ body.big .leds i{width:2vmin;height:2vmin}
 <div class="face stale" id="face">
   <svg id="disp" viewBox="0 0 300 112" aria-label="시계 화면"></svg>
   <div class="leds" id="leds"></div>
-  <div id="msg">위쪽 <b>&nbsp;연결&nbsp;</b> 을 누르고 CT4D-xxx · CT6D-xxx · ZT4D-xxx 를 고르세요</div>
+  <div id="msg">위쪽 <b>&nbsp;연결&nbsp;</b> 을 누르고 타이머(CT4D · CT6D · ZT4D · ZT8D · ZH4W · ZH4R · ZC6D · SK6R · SK6W · ZC8R · BTRM)를 고르세요</div>
 </div>
 
 <div class="main">
@@ -132,15 +164,15 @@ body.big .leds i{width:2vmin;height:2vmin}
   <button id="bRST" data-id="rst">리셋</button>
 </div>
 
-<h2>모드</h2>
-<div class="g5">
+<h2 id="hMode">모드</h2>
+<div class="g5" id="gMode">
   <button class="mode c-r" data-id="F1">F1</button><button class="mode c-b" data-id="F2">F2</button><button class="mode c-y" data-id="F3">F3</button><button class="mode c-w" data-id="F4">F4</button><button class="mode c-g" data-id="F5">F5</button>
   <button class="mode c-g" data-id="F6">F6</button><button class="mode c-g" data-id="F7">F7</button><button class="mode c-g" data-id="F8">F8</button><button class="mode c-g" data-id="F9">F9</button><button class="mode c-w" data-id="F10">F10</button>
   <button class="mode c-y" data-id="F11">F11</button><button class="mode c-w" data-id="F12">F12</button><button class="mode" data-id="F0">F0</button><button class="mode wide" data-id="clk">시계</button>
 </div>
 
-<h2>설정</h2>
-<div class="set">
+<h2 id="hSet">설정</h2>
+<div class="set" id="gSet">
   <div class="side"><button data-id="set">SET</button><button data-id="shift">SHIFT</button></div>
   <div class="pad">
     <span></span><button data-id="up" aria-label="위">▲</button><span></span>
@@ -149,13 +181,18 @@ body.big .leds i{width:2vmin;height:2vmin}
   </div>
   <div class="side"><button data-id="exit">EXIT</button><button data-id="mute">MUTE</button><button data-id="al">AL</button></div>
 </div>
+<div class="setz hide" id="setZ">
+  <button data-id="shift">SHIFT</button><span></span><button data-id="up" aria-label="위">▲</button><span></span><button data-id="exit">EXIT</button>
+  <button data-id="set">SET</button><button data-id="left" aria-label="왼쪽">◀</button><button class="okz" data-id="ok">OK</button><button data-id="right" aria-label="오른쪽">▶</button><button data-id="mute">MUTE</button>
+  <span id="pwrSlot"></span><span></span><button data-id="down" aria-label="아래">▼</button><span></span><button data-id="al">AL</button>
+</div>
 
-<div class="tools">
+<div class="tools" id="tools">
   <button id="bBig">큰 화면</button>
   <button id="bSet">리모컨 설정</button>
 </div>
 
-<details>
+<details id="dNum">
   <summary>숫자 입력</summary>
   <div class="g5">
     <button data-id="n1">1</button><button data-id="n2">2</button><button data-id="n3">3</button><button data-id="n4">4</button><button data-id="n5">5</button>
@@ -163,13 +200,13 @@ body.big .leds i{width:2vmin;height:2vmin}
   </div>
 </details>
 
-<details>
+<details id="dEtc">
   <summary>기타 기능</summary>
   <div class="g4">
     <button data-id="su">SU</button><button data-id="sd">SD</button><button data-id="plus">＋</button><button data-id="minus">－</button>
     <button data-id="lap">LAP</button><button data-id="lap1">LAP1</button><button data-id="lap2">LAP2</button><button data-id="reca">RECA</button>
   </div>
-  <div class="g3" style="margin-top:8px">
+  <div class="g3" id="etcRow" style="margin-top:8px">
     <button id="bTime" class="wide">휴대폰 시각으로 시계 맞추기</button>
     <button id="bPWR">전원</button>
   </div>
@@ -181,7 +218,7 @@ body.big .leds i{width:2vmin;height:2vmin}
   <div class="row"><button id="mNo">취소</button><button id="mYes" class="ok">확인</button></div>
 </div></div>
 
-<p class="note">버튼은 IR 리모컨과 같은 동작을 합니다. 화면은 시계 본체에서 받은 그대로 표시됩니다.<br><span id="models"></span>(앱 A9)</p>
+<p class="note">버튼은 IR 리모컨과 같은 동작을 합니다. 화면은 시계 본체에서 받은 그대로 표시됩니다.<br><span id="models"></span>(앱 A21)</p>
 
 <script>
 {
@@ -195,6 +232,8 @@ let dev=null,rxc=null,lastRx=0,want=false,buf=[],lastFrame=null,wake=null;
  * 기기 이름 CT6D-xxx (예전 CT15R-) -> 6자리 CT-6D (CT15R·CT23C·CT5C·CT5GL·FPCT5R, 펌웨어 R32)
  * seg: 자리마다 a..g 가 몇 번 비트인지.  keys: 버튼 -> IR 코드 (null = 숨김) */
 const C6={a:5,b:6,c:0,d:1,e:2,f:4,g:3};
+const ZS={a:1,b:2,c:4,d:5,e:6,f:0,g:3}; /* A14: ZH65DW */
+const ZA={a:1,b:0,c:6,d:5,e:4,f:2,g:3},ZB={a:4,b:3,c:2,d:1,e:0,f:5,g:6}; /* A16: ZCT3R6 (TC5020 48ch) */
 const TT={c:0,d:1,e:2,b:3,a:4,f:5,g:6};        /* CT15R T 자리 (시 십, 분 십, 초 십) */
 const UU={b:1,a:2,f:3,g:4,c:5,d:6,e:7};        /* CT15R U 자리 (시 일, 분 일, 초 일) */
 const PROF={
@@ -213,11 +252,40 @@ const PROF={
       n1:0x07,n2:0x09,n3:0x1D,n4:0x1F,n5:0x19,n6:0x1B,n7:0x11,n8:0x17,n9:0x5D,n0:0x4D,
       su:0x04,sd:0x03,plus:0x0E,minus:0x0C,lap:0x10,lap1:null,lap2:null,reca:0x44,pwr:0x13},time:true}
 };
-PROF.ZT4D=Object.assign({},PROF.CT4D,{name:'ZT4D',title:'4자리타이머(ZT-4D)',models:'ZT3AC · ZH65C 공용 ',
+PROF.ZT4D=Object.assign({},PROF.CT4D,{name:'ZT4D',rgb:true,title:'4자리타이머(ZT-4D)',models:'ZT3AC · ZH65C 공용 ',
   colons:[[150,40,2,0x80],[146,76,2,0x80]],
   leds:[['MUTE',0,0x80],['AM/F4',1,0x80],['PM',3,0x80],['READY',5,0x80],['BT',4,0x80]]});
+PROF.ZT8D=Object.assign({},PROF.CT6D,{name:'ZT8D',title:'4자리타이머(ZT8AC)',models:'ZT8AC ',
+  w:300,xs:[8,72,170,234],order:[4,5,2,3],seg:[C6,C6,C6,C6],
+  colons:[[150,40,2,0x80],[146,76,2,0x80]],
+  leds:[['AM',4,0x80],['PM',5,0x80],['READY',1,0x20],['부저',1,0x10],['반복',1,0x04],['GPS',1,0x08],['BT',-1,0]],
+  keys:Object.assign({},PROF.CT6D.keys,{F12:0x52,lap1:0x23,lap2:0x41})});
+PROF.ZH4W=Object.assign({},PROF.CT4D,{name:'ZH4W',title:'4자리 양면시계(ZH65DW)',models:'ZH65DW · 흰색 ',
+  order:[2,3,4,5],seg:[ZS,ZS,ZS,ZS],
+  colons:[[150,40,1,0x80],[146,76,1,0x40]],
+  leds:[['AM',0,0x01],['PM',0,0x02],['정시',0,0x20],['알람',0,0x10],['GPS',0,0x08],['RTIM',0,0x04],['BT',-1,0]]});
+PROF.ZH4R=Object.assign({},PROF.ZH4W,{name:'ZH4R',title:'4자리 양면시계(ZH65DR)',models:'ZH65DR · 빨강 '});
+PROF.ZH4D=PROF.ZH4W;
+PROF.ZC6D=Object.assign({},PROF.CT6D,{name:'ZC6D',title:'6자리타이머(ZCT3R6)',models:'ZCT3R6 ',
+  order:[5,4,3,2,1,0],seg:[ZA,ZB,ZA,ZB,ZA,ZB],
+  colons:[[150,40,3,0x80],[146,76,3,0x80],[308,40,3,0x80],[304,76,3,0x80]],
+  leds:[['PM',4,0x80],['READY',1,0x80],['반복',5,0x80],['MUTE',0,0x80],['RTIM',2,0x80],['BT',-1,0]],
+  keys:{ok:0x0D,rst:0x38,F1:0x1F,F2:0x17,F3:0x16,F4:0x0B,F5:0x27,F6:0x26,F7:0x1E,F8:0x0E,F9:0x2D,F10:null,F11:null,F12:null,F0:null,clk:0x2B,
+    set:0x2C,shift:0x12,up:0x20,left:0x11,right:0x10,down:0x21,exit:0x13,mute:0x00,al:0x29,
+    n1:0x01,n2:0x02,n3:0x03,n4:0x04,n5:0x05,n6:0x06,n7:0x07,n8:0x08,n9:0x09,n0:0x0A,
+    su:null,sd:null,plus:null,minus:null,lap:null,lap1:null,lap2:null,reca:null,pwr:0x0C},time:true}); /* A17: 시각 맞추기 (V26) */
 let P=PROF.CT4D;
-const profOf=n=>/^CT(6D|15R)/.test(n||'')?PROF.CT6D:/^ZT4D/.test(n||'')?PROF.ZT4D:PROF.CT4D;
+PROF.SK6R=Object.assign({},PROF.CT4D,{name:'SK6R',title:'6자리타이머(9016R)',models:'SKOC-9016 · 9016R 빨강 ',
+  w:440,xs:[8,72,166,230,324,388],order:[1,0,3,2,5,4],seg:[C6,C6,C6,C6,C6,C6],
+  colons:[[150,40,2,0x80],[146,76,2,0x80],[308,40,2,0x80],[304,76,2,0x80]],
+  leds:[['PM',3,0x80],['READY',5,0x80],['반복',1,0x80],['MUTE',0,0x80],['BT',4,0x80]]});   /* A18 */
+PROF.SK6W=Object.assign({},PROF.SK6R,{name:'SK6W',title:'6자리타이머(9016W)',models:'SKOC-9016 · 9016W 흰색 '});
+PROF.ZC8R=Object.assign({},PROF.SK6R,{name:'ZC8R',title:'6자리 대형타이머(ZCT8R)',models:'ZCT8R 대형 '});   /* A20 */
+/* A21: ESP32 B16 모델 번호 -> 화면 (번호는 B16 스케치 모델 표와 같음) */
+const MODEL_LIST=[null,['CT6D','CT15R 등 6자리'],['CT4D','CT6W 4자리'],['ZT4D','ZT3AC · ZH65C'],['ZT8D','ZT8AC'],['ZH4W','ZH65DW 흰색'],['ZH4R','ZH65DR 빨강'],
+  ['ZC6D','ZCT3R6'],['SK6R','9016R 빨강'],['SK6W','9016W 흰색'],['ZC8R','ZCT8R 대형']];
+let devModel=-1;                                 /* -1 = 모름 (B15 이하 모듈) */
+const profOf=n=>/^ZC8R/.test(n||'')?PROF.ZC8R:/^SK6W/.test(n||'')?PROF.SK6W:/^SK6/.test(n||'')?PROF.SK6R:/^ZC6D/.test(n||'')?PROF.ZC6D:/^CT(6D|15R)/.test(n||'')?PROF.CT6D:/^ZT4D/.test(n||'')?PROF.ZT4D:/^ZT8D/.test(n||'')?PROF.ZT8D:/^ZH4R/.test(n||'')?PROF.ZH4R:/^ZH4/.test(n||'')?PROF.ZH4W:PROF.CT4D;
 
 /* ---------- 7세그먼트 그리기 ---------- */
 const H=(y)=>`M10,${y}L15,${y-5}L45,${y-5}L50,${y}L45,${y+5}L15,${y+5}Z`;
@@ -226,6 +294,9 @@ const SP={a:H(6),b:V(54,7,49),c:V(54,51,93),d:H(94),e:V(6,51,93),f:V(6,7,49),g:H
 const BT='<svg class="bt" id="Lbt" viewBox="0 0 12 20" aria-label="블루투스"><path d="M1.5 6l8 8-4 4.5V1.5l4 4.5-8 8" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/></svg>';
 function setProfile(p){
   P=p;
+  const W=p.name==='CT4D'||p.name==='ZH4W'||p.name==='SK6W';   /* A12: CT6W white LED digits (ZT3AC RGB default red) */
+  document.documentElement.style.setProperty('--dig',W?'#f4f6fa':'#ff2a1a');
+  document.documentElement.style.setProperty('--digoff',W?'#1c1d20':'#241010');
   let s='';
   p.xs.forEach((x,d)=>{s+=`<g transform="translate(${x},8) skewX(-6)">`+Object.keys(SP).map(k=>`<path class="seg" id="s${d}${k}" d="${SP[k]}"/>`).join('')+'</g>';});
   p.colons.forEach(([x,y],i)=>{s+=`<circle class="seg" id="C${i}" cx="${x}" cy="${y}" r="6"/>`;});
@@ -234,6 +305,7 @@ function setProfile(p){
   $('leds').innerHTML=p.leds.map(([n],i)=>n==='BT'?`<span>${BT}</span>`:`<span><i id="L${i}"></i>${n}</span>`).join('');
   document.querySelectorAll('button[data-id]').forEach(b=>b.classList.toggle('hide',p.keys[b.dataset.id]==null));
   $('bTime').classList.toggle('hide',!p.time);
+  layoutZ(p.name==='ZC6D'||p.name==='SK6R'||p.name==='SK6W'||p.name==='ZC8R');
   $('ttl').textContent=p.title;
   $('models').textContent=p.models||'';
   document.title=p.title;
@@ -241,12 +313,17 @@ function setProfile(p){
   if(typeof presetLabels==='function')presetLabels();
   draw(lastFrame||[0,0,0,0,0,0]);
 }
+/* A13: RGB 7색 (ZT3AC 색상 보드) */
+const PAL=[null,'#ff2a1a','#2bdc4c','#2f7bff','#ffd21a','#1ae3e3','#ff3ad8','#f4f6fa'];
+function paint(el,on,c){el.style.fill=on&&c?c:'';el.style.filter=on&&c?`drop-shadow(0 0 3px ${c})`:'';}
 function draw(b){
-  P.order.forEach((bi,d)=>{const m=P.seg[d];for(const k in m)$(`s${d}${k}`).classList.toggle('on',!!(b[bi]>>m[k]&1));});
-  P.colons.forEach(([,,bi,mk],i)=>$('C'+i).classList.toggle('on',!!(b[bi]&mk)));
+  const rgb=P.rgb&&b.length>=8,ch=rgb?PAL[b[6]]:null,cm=rgb?PAL[b[7]]:null;
+  P.order.forEach((bi,d)=>{const m=P.seg[d],c=d<2?ch:cm;for(const k in m){const on=!!(b[bi]>>m[k]&1),el=$(`s${d}${k}`);el.classList.toggle('on',on);paint(el,on,c);}});
+  P.colons.forEach(([,,bi,mk],i)=>{const on=!!(b[bi]&mk),el=$('C'+i);el.classList.toggle('on',on);paint(el,on,cm);});
   P.leds.forEach(([n,bi,mk],i)=>{
     if(n==='BT')$('Lbt').classList.toggle('on',bi<0?(!!rxc&&Date.now()-lastRx<2500):!!(b[bi]&mk));
-    else $('L'+i).classList.toggle('on',!!(b[bi]&mk));
+    else {const on=!!(b[bi]&mk),el=$('L'+i);el.classList.toggle('on',on);
+      const c=n==='PM'?cm:null;el.style.background=on&&c?c:'';el.style.boxShadow=on&&c?`0 0 6px ${c}`:'';}
   });
 }
 
@@ -256,12 +333,13 @@ function parse(){
     while(buf.length&&buf[0]!==0xAA)buf.shift();
     if(buf.length<3)return;
     const t=buf[1];
-    if(!((t===0x0D&&buf[2]>=1&&buf[2]<=12)||(t===0x0E&&buf[2]>=3&&buf[2]<=40))){buf.shift();continue;}
+    if(!((t===0x0D&&buf[2]>=1&&buf[2]<=12)||(t===0x0E&&buf[2]>=3&&buf[2]<=40)||(t===0x11&&buf[2]===1))){buf.shift();continue;}
     const need=t===0x0D?buf[2]+5:buf[2]+4;
     if(buf.length<need)return;
     let sum=0;for(let i=1;i<need-1;i++)sum=(sum+buf[i])&255;
     if(sum===buf[need-1]){
       if(t===0x0D){lastFrame=buf.slice(4,need-1);draw(lastFrame);lastRx=Date.now();}
+      else if(t===0x11)onModel(buf[3]);
       else onLock(buf.slice(3,need-1));
       buf=buf.slice(need);
     }
@@ -314,7 +392,7 @@ document.querySelectorAll('button[data-id]').forEach(b=>{
 /* ---------- A9 팝업 (비밀번호·이름 입력) ---------- */
 function ask(title,text,val,opt={}){
   return new Promise(res=>{
-    $('mTitle').textContent=title;$('mText').textContent=text;
+    $('mTitle').textContent=title;$('mText').textContent=text;$('mText').style.whiteSpace='pre-line';
     const i=$('mIn');i.value=val||'';i.type=opt.pin?'tel':'text';i.maxLength=opt.max||24;
     i.placeholder=opt.ph||'';i.style.letterSpacing=opt.pin?'8px':'0';
     $('modal').classList.add('show');setTimeout(()=>i.focus(),50);
@@ -368,10 +446,35 @@ async function askPin(){
   if(!/^\d{4}$/.test(v)){askPin();return;}
   sendBytes(pkt(0x0E,digits(v)));
 }
+/* A21: ESP32 가 알려 준 모델 번호 */
+function onModel(n){
+  devModel=n;
+  if(n>0&&n<MODEL_LIST.length){
+    const p=PROF[MODEL_LIST[n][0]];
+    if(p&&p!==P){lastFrame=null;setProfile(p);}
+  }else if(n===0)setTimeout(chooseModel,300);
+}
+let choosing=false;
+async function chooseModel(){
+  if(choosing||!rxc)return;
+  if(lk.has&&!lk.ok){askPin();return;}
+  choosing=true;
+  const list=MODEL_LIST.map((m,i)=>m?`${i} = ${m[1]}`:'').filter(x=>x).join('\n');
+  const head=devModel===0?'이 리모컨 모듈은 아직 제품이 정해지지 않았습니다.\n':'';
+  const v=await ask('모델 고르기',head+'설치할 타이머 번호를 넣어 주세요.\n'+list,devModel>0?String(devModel):'',{max:2,ph:'1 ~ 10'});
+  choosing=false;
+  if(v===null)return;
+  const n=parseInt(v,10);
+  if(!(n>=1&&n<MODEL_LIST.length)){status('1 ~ '+(MODEL_LIST.length-1)+' 사이 번호를 넣어 주세요','wait');return;}
+  if(n===devModel){status('이미 '+MODEL_LIST[n][1]+' 입니다','on');return;}
+  if(devModel<0){status('이 모듈은 모델 바꾸기를 지원하지 않습니다 (ESP32 B16 이상 필요)','wait');return;}
+  await sendBytes(pkt(0x11,[n]));
+  status('모델 저장 ('+MODEL_LIST[n][1]+') - 모듈이 다시 시작합니다','wait');
+}
 $('bSet').addEventListener('click',async()=>{
   if(!rxc){status('먼저 연결해 주세요');return;}
   if(lk.has&&!lk.ok){askPin();return;}
-  const what=await ask('리모컨 설정','1 = 타이머 이름 바꾸기 · 2 = 비밀번호 정하기 · 3 = 비밀번호 없애기','',{max:1,ph:'1, 2, 3'});
+  const what=await ask('리모컨 설정','1 = 타이머 이름 바꾸기\n2 = 비밀번호 정하기\n3 = 비밀번호 없애기\n4 = 모델(제품) 바꾸기','',{max:1,ph:'1 ~ 4'});
   if(what==='1'){
     const n=await ask('타이머 이름','블루투스 이름 뒤에 붙습니다 (예: 1번 링). 한글 8자까지 · 비우면 기본 이름',lk.alias,{max:12,ph:'1번 링'});
     if(n===null)return;
@@ -388,6 +491,8 @@ $('bSet').addEventListener('click',async()=>{
     sendBytes(pkt(0x0F,digits(a)));
   }else if(what==='3'){
     sendBytes(pkt(0x0F,[]));
+  }else if(what==='4'){
+    chooseModel();
   }
 });
 
@@ -405,12 +510,23 @@ function leaveBig(){
 $('face').addEventListener('click',()=>{if(document.body.classList.contains('big'))leaveBig();});
 document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement)document.body.classList.remove('big');});
 
+/* A17: ZC6D 배치 / 기본 배치 */
+function layoutZ(z){
+  const B=document.body,m=$('modal');
+  B.classList.toggle('lz',z);
+  (z?['hSet','setZ','dNum','hMode','gMode','dEtc']:['hMode','gMode','hSet','gSet','setZ','tools','dNum','dEtc']).forEach(id=>B.insertBefore($(id),m));
+  if(z){$('dEtc').insertBefore($('tools'),$('etcRow'));$('pwrSlot').appendChild($('bPWR'));$('dNum').open=true;$('dEtc').open=true;}
+  else $('etcRow').appendChild($('bPWR'));
+  $('setZ').classList.toggle('hide',!z);$('gSet').classList.toggle('hide',z);
+  $('bPWR').textContent=pwrLbl();
+}
+function pwrLbl(){return document.body.classList.contains('lz')?'POWER':'전원';}
 /* 전원: 2초 안에 두 번 눌러야 동작 */
 let pwrT=null;
 $('bPWR').addEventListener('click',e=>{
   const b=e.currentTarget;
-  if(!b.classList.contains('arm')){b.classList.add('arm');b.textContent='한 번 더';pwrT=setTimeout(()=>{b.classList.remove('arm');b.textContent='전원';},2000);return;}
-  clearTimeout(pwrT);b.classList.remove('arm');b.textContent='전원';key(P.keys.pwr);
+  if(!b.classList.contains('arm')){b.classList.add('arm');b.textContent='한 번 더';pwrT=setTimeout(()=>{b.classList.remove('arm');b.textContent=pwrLbl();},2000);return;}
+  clearTimeout(pwrT);b.classList.remove('arm');b.textContent=pwrLbl();key(P.keys.pwr);
 });
 
 /* 시각 맞추기: AA 09 20 년 월 일 요일 시 분 초 합계 */
@@ -426,7 +542,7 @@ function setBtns(on){document.querySelectorAll('button[data-id],#bTime,#bPWR,#bS
 
 async function link(){
   status('연결 중…','wait');
-  lk={has:0,ok:1,alias:'',known:false};$('lock').style.display='none';
+  lk={has:0,ok:1,alias:'',known:false};$('lock').style.display='none';devModel=-1;
   if(profOf(dev.name)!==P){lastFrame=null;setProfile(profOf(dev.name));}
   const srv=await dev.gatt.connect();
   const svc=await srv.getPrimaryService(NUS);
@@ -436,6 +552,7 @@ async function link(){
   await txc.startNotifications();
   status('연결됨 · '+devLabel(),'on');
   setBtns(true);$('conn').textContent='끊기';$('conn').classList.add('off');
+  await sendBytes(pkt(0x11,[]));           /* A21: 모델 묻기 (B16 이상만 대답) */
   key(0xFE);                               /* 핑: 시계가 지금 화면을 바로 보냄 */
   try{if(navigator.wakeLock)wake=await navigator.wakeLock.request('screen');}catch(e){}
 }
@@ -468,7 +585,7 @@ $('conn').addEventListener('click',async()=>{
   /* 이 페이지에서 전에 연결했던 기기가 있으면 목록 없이 바로 다시 연결 */
   if(dev){try{want=true;await link();return;}catch(e){want=false;}}
   try{
-    const d=await navigator.bluetooth.requestDevice({filters:[{namePrefix:'CT4D'},{namePrefix:'CT6D'},{namePrefix:'CT6W'},{namePrefix:'CT15R'},{namePrefix:'ZT4D'}],optionalServices:[NUS]});
+    const d=await navigator.bluetooth.requestDevice({filters:[{namePrefix:'CT4D'},{namePrefix:'CT6D'},{namePrefix:'CT6W'},{namePrefix:'CT15R'},{namePrefix:'ZT4D'},{namePrefix:'ZT8D'},{namePrefix:'ZH4D'},{namePrefix:'ZH4W'},{namePrefix:'ZH4R'},{namePrefix:'ZC6D'},{namePrefix:'SK6R'},{namePrefix:'SK6W'},{namePrefix:'ZC8R'},{namePrefix:'BTRM'}],optionalServices:[NUS]});
     if(d!==dev){d.addEventListener('gattserverdisconnected',lost);dev=d;}
     want=true;await link();
   }catch(e){
@@ -508,7 +625,7 @@ setInterval(()=>{
 
 /* ---------- 시작 ---------- */
 let saved=null;try{saved=localStorage.getItem('prof');}catch(e){}
-setProfile(saved==='CT6D'||saved==='CT15R'?PROF.CT6D:saved==='ZT4D'?PROF.ZT4D:PROF.CT4D);setBtns(false);presetLabels();
+setProfile(saved==='CT15R'?PROF.CT6D:(PROF[saved]||PROF.CT4D));setBtns(false);presetLabels();
 autoStart();
 if(!navigator.bluetooth){
   const ua=navigator.userAgent;
