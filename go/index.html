@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<!-- QR 안내 페이지 G1 (2026-12-09)
+     주소: https://kt36565414.github.io/CT6W/go/   (설명서 QR 은 항상 이 주소)
+     Play 스토어 등록 후 아래 PLAY_URL 한 줄만 채워서 다시 올리면 됨 (QR 은 그대로) -->
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CMOS 리모콘 시작하기</title>
+<style>
+  :root { --bg:#17181b; --panel:#202226; --ink:#eef0f3; --dim:#8b9099; --go:#1fae5b; --blue:#2563eb; --line:#2c2f35; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font-family:system-ui,-apple-system,"Malgun Gothic","Apple SD Gothic Neo",sans-serif; }
+  main { max-width:460px; margin:0 auto; padding:28px 18px 40px; }
+  h1 { font-size:24px; margin:0 0 6px; }
+  .lead { color:var(--dim); margin:0 0 22px; line-height:1.5; }
+  .card { background:var(--panel); border-radius:16px; padding:18px; margin-bottom:14px; }
+  .card h2 { font-size:17px; margin:0 0 6px; }
+  .card p { color:var(--dim); margin:0 0 14px; line-height:1.5; font-size:15px; }
+  .btn { display:block; width:100%; text-align:center; text-decoration:none; color:#fff; font-size:17px; font-weight:600;
+         padding:15px 10px; border-radius:12px; border:0; cursor:pointer; margin-top:8px; }
+  .go { background:var(--go); } .blue { background:var(--blue); } .gray { background:var(--line); color:var(--ink); }
+  .note { font-size:13px; color:var(--dim); margin-top:10px; line-height:1.5; }
+  .warn { background:#3a2a10; color:#ffd58a; border-radius:12px; padding:12px 14px; font-size:14px; line-height:1.5; margin-bottom:14px; display:none; }
+  .hide { display:none; }
+  ol { margin:0 0 6px; padding-left:20px; color:var(--ink); line-height:1.7; font-size:15px; }
+  code { background:var(--line); padding:2px 6px; border-radius:6px; word-break:break-all; }
+  footer { color:var(--dim); font-size:12px; text-align:center; margin-top:24px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>CMOS 리모콘</h1>
+  <p class="lead">블루투스 타이머를 스마트폰으로 조작하고, 타이머 화면을 휴대폰이나 TV에 크게 보여 줍니다.</p>
+
+  <div class="warn" id="inapp">지금 화면은 크롬이 아닌 브라우저입니다. 이 브라우저에서는 타이머 연결이 되지 않을 수 있습니다. 아래 <b>크롬으로 열기</b>를 누르세요.</div>
+
+  <!-- 안드로이드 -->
+  <section id="android">
+    <div class="card">
+      <h2>앱 설치 (추천)</h2>
+      <p>Play 스토어에서 설치하면 다음부터 앱 아이콘으로 바로 열고, 근처에 가면 자동으로 연결됩니다.</p>
+      <a class="btn go" id="playBtn" href="#">Play 스토어에서 설치</a>
+      <div class="note hide" id="playWait">Play 스토어 등록 준비 중입니다. 지금은 아래 "설치 없이 바로 사용"을 이용하세요.</div>
+    </div>
+    <div class="card">
+      <h2>설치 없이 바로 사용</h2>
+      <p>크롬 브라우저에서 바로 타이머에 연결합니다. 잠깐 쓰거나 앱을 설치하기 어려울 때 편리합니다.</p>
+      <a class="btn blue" id="webBtn" href="#">바로 사용 (크롬)</a>
+    </div>
+  </section>
+
+  <!-- 아이폰 -->
+  <section id="ios" class="hide">
+    <div class="card">
+      <h2>아이폰에서 사용하기</h2>
+      <p>아이폰의 사파리는 블루투스 기기 연결을 지원하지 않습니다. 무료 브라우저 앱 <b>Bluefy</b>를 설치한 뒤 그 안에서 열어 주세요.</p>
+      <ol>
+        <li>아래 버튼으로 <b>Bluefy</b>를 설치합니다.</li>
+        <li><b>주소 복사</b>를 누릅니다.</li>
+        <li>Bluefy를 열고 주소창에 붙여 넣어 엽니다.</li>
+        <li>연결을 누르고 타이머를 고릅니다.</li>
+      </ol>
+      <a class="btn go" href="https://apps.apple.com/kr/app/bluefy/id1492822055">Bluefy 설치 (App Store)</a>
+      <button class="btn gray" id="copyBtn" type="button">주소 복사</button>
+      <div class="note">주소: <code id="webAddr"></code></div>
+    </div>
+  </section>
+
+  <!-- PC -->
+  <section id="pc" class="hide">
+    <div class="card">
+      <h2>PC에서 사용하기 (TV 큰 화면)</h2>
+      <p>블루투스가 있는 PC의 크롬이나 엣지에서 바로 연결됩니다. HDMI로 TV에 연결하고 "큰 화면"을 누르면 TV에 숫자가 크게 나옵니다.</p>
+      <a class="btn blue" id="pcBtn" href="#">바로 사용</a>
+    </div>
+  </section>
+
+  <div class="card">
+    <h2>사용 설명서</h2>
+    <p>연결 방법, 버튼 사용법, 비밀번호, 큰 화면, 문제 해결은 제품과 함께 드린 설명서를 참고하세요.</p>
+    <a class="btn gray" id="otherBtn" href="#">다른 기기용 안내 보기</a>
+  </div>
+
+  <footer>MOA CIRCULATION · CMOS 리모콘</footer>
+</main>
+
+<script>
+/* ===== 바꿀 수 있는 값 ===== */
+const PLAY_URL = '';   /* Play 스토어 등록 후 예: 'https://play.google.com/store/apps/details?id=패키지이름' */
+const WEB_URL  = 'https://kt36565414.github.io/CT6W/';   /* 웹앱 주소 */
+/* ========================== */
+
+const $ = id => document.getElementById(id);
+const ua = navigator.userAgent;
+const isAndroid = /Android/i.test(ua);
+const isIOS = /iPhone|iPad|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const isChrome = /Chrome\//.test(ua) && !/SamsungBrowser|EdgA|OPR|Whale|NAVER|KAKAOTALK|Instagram|FBAN|FBAV|; wv\)/i.test(ua);
+
+function show(which) {
+  ['android', 'ios', 'pc'].forEach(s => $(s).classList.toggle('hide', s !== which));
+  $('otherBtn').dataset.cur = which;
+}
+
+/* Play 스토어 버튼 */
+if (PLAY_URL) { $('playBtn').href = PLAY_URL; }
+else { $('playBtn').classList.add('hide'); $('playWait').classList.remove('hide'); }
+
+/* 안드로이드: 크롬이 아니면 크롬으로 열기 */
+const host = WEB_URL.replace(/^https?:\/\//, '');
+const chromeIntent = 'intent://' + host + '#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=' + encodeURIComponent(WEB_URL) + ';end';
+if (isAndroid && !isChrome) {
+  $('inapp').style.display = 'block';
+  $('webBtn').textContent = '크롬으로 열기';
+  $('webBtn').href = chromeIntent;
+} else {
+  $('webBtn').href = WEB_URL;
+}
+$('pcBtn').href = WEB_URL;
+$('webAddr').textContent = WEB_URL;
+
+/* 아이폰: 주소 복사 */
+$('copyBtn').addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText(WEB_URL); $('copyBtn').textContent = '복사됨 - Bluefy 주소창에 붙여 넣으세요'; }
+  catch (e) { $('copyBtn').textContent = '복사 안 됨 - 아래 주소를 길게 눌러 복사하세요'; }
+});
+
+/* 기기에 맞는 안내 먼저 보이기 */
+show(isAndroid ? 'android' : isIOS ? 'ios' : 'pc');
+
+/* 다른 기기용 안내 차례로 보기 */
+$('otherBtn').addEventListener('click', e => {
+  e.preventDefault();
+  const order = ['android', 'ios', 'pc'];
+  show(order[(order.indexOf($('otherBtn').dataset.cur) + 1) % 3]);
+  window.scrollTo(0, 0);
+});
+</script>
+</body>
+</html>
