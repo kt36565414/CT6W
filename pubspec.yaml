@@ -1,0 +1,17 @@
+name: ct6w_remote
+description: CT6W 타이머 스마트폰 리모컨 (ESP32-C3 BLE, Nordic UART)
+publish_to: 'none'
+version: 1.19.0+21
+
+environment:
+  sdk: '>=3.3.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  universal_ble: ^3.4.0        # BLE (BSD-3, 회사 사용 무료)
+  shared_preferences: ^2.3.0   # 마지막 연결 기기 기억 (BSD-3)
+  wakelock_plus: ^1.2.0        # 연결 중 화면 꺼짐 방지 (BSD-3)
+
+flutter:
+  uses-material-design: true
