@@ -1,3 +1,4 @@
+// F21 (2026-12-09): 모든 제품에 새 배치 (시작/리셋 -> 설정판 -> 숫자 -> 모드 -> 기타 기능) 적용
 // F20 (2026-12-07): 맨 위 제목도 괄호 부분을 숨김 (예: 6자리타이머(CT-6D) -> 6자리타이머)
 // F19 (2026-12-07): 모델 고르기·타이머 고르기 목록에서 제목의 괄호 부분 (CT-6D) 등을 숨김 (구매자용)
 // F18 (2026-12-07): ESP32 B16 통합판 대응 - 리모컨 설정 '모델(제품) 바꾸기' (AA 11 01 n), 연결 직후 모델 묻기 (AA 11 00)로
@@ -58,7 +59,7 @@ const kNus = '6e400001-b5a3-f393-e0a9-e50e24dcca9e';
 const kRx = '6e400002-b5a3-f393-e0a9-e50e24dcca9e'; // 휴대폰 -> 시계 (쓰기)
 const kTx = '6e400003-b5a3-f393-e0a9-e50e24dcca9e'; // 시계 -> 휴대폰 (알림)
 const kPrefixes = ['CT4D', 'CT6D', 'CT6W', 'CT15R', 'ZT4D', 'ZT8D', 'ZH4D', 'ZH4W', 'ZH4R', 'ZC6D', 'SK6R', 'SK6W', 'ZC8R', 'BTRM'];
-const kAppVersion = 'F20';
+const kAppVersion = 'F21';
 const kRepeat = {'up', 'down', 'left', 'right', 'plus', 'minus', 'su', 'sd'};
 const kPreset = {'F5', 'F6', 'F7', 'F8', 'F9'};
 
@@ -83,7 +84,7 @@ class Prof {
   final Map<String, int?> keys;
   final bool time;
   bool get rgb => name == 'ZT4D'; // F10: ZT3AC RGB 색상 보드
-  bool get lz => name == 'ZC6D' || name == 'SK6R' || name == 'SK6W' || name == 'ZC8R'; // F14: ZCT3R6 새 배치
+  bool get lz => true; // F21: 모든 제품 새 배치 (F14 ZCT3R6 에서 시작)
   bool get white => name == 'CT4D' || name == 'ZH4W' || name == 'SK6W'; // CT6W 흰색 LED (ZT3AC 는 RGB, 기본 빨강)
   Color get dig => white ? const Color(0xFFF4F6FA) : cLed;
   Color get digOff => white ? const Color(0xFF1C1D20) : cLedOff;
@@ -1226,8 +1227,10 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
             const SizedBox(width: 8),
             Expanded(child: _raw('리모컨 설정', _settingsSheet)),
           ]),
-          const SizedBox(height: 8),
-          _raw('휴대폰 시각으로 시계 맞추기', _syncTime, enabled: on),
+          if (_p.time) ...[
+            const SizedBox(height: 8),
+            _raw('휴대폰 시각으로 시계 맞추기', _syncTime, enabled: on),
+          ],
         ]),
         const SizedBox(height: 14),
         Text('버튼은 IR 리모컨과 같은 동작을 합니다. 화면은 시계 본체에서 받은 그대로 표시됩니다.\n${_p.models}(앱 $kAppVersion)',
