@@ -1,3 +1,5 @@
+// F23 (2026-12-10): CT23AC LA3 버튼 추가 (IR 0x05). CT23AC 는 LAP1/LAP2/LAP3 대신 LA1/LA2/LA3 로 표시
+// F22 (2026-12-10): CT23AC 4자리 (CT23-, 모델 11) 추가. CT15R 과 같은 기판·버튼 코드, 화면 b5 b4 : b3 b2
 // F21 (2026-12-09): 모든 제품에 새 배치 (시작/리셋 -> 설정판 -> 숫자 -> 모드 -> 기타 기능) 적용
 // F20 (2026-12-07): 맨 위 제목도 괄호 부분을 숨김 (예: 6자리타이머(CT-6D) -> 6자리타이머)
 // F19 (2026-12-07): 모델 고르기·타이머 고르기 목록에서 제목의 괄호 부분 (CT-6D) 등을 숨김 (구매자용)
@@ -58,8 +60,8 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 const kNus = '6e400001-b5a3-f393-e0a9-e50e24dcca9e';
 const kRx = '6e400002-b5a3-f393-e0a9-e50e24dcca9e'; // 휴대폰 -> 시계 (쓰기)
 const kTx = '6e400003-b5a3-f393-e0a9-e50e24dcca9e'; // 시계 -> 휴대폰 (알림)
-const kPrefixes = ['CT4D', 'CT6D', 'CT6W', 'CT15R', 'ZT4D', 'ZT8D', 'ZH4D', 'ZH4W', 'ZH4R', 'ZC6D', 'SK6R', 'SK6W', 'ZC8R', 'BTRM'];
-const kAppVersion = 'F21';
+const kPrefixes = ['CT4D', 'CT6D', 'CT6W', 'CT15R', 'ZT4D', 'ZT8D', 'ZH4D', 'ZH4W', 'ZH4R', 'ZC6D', 'SK6R', 'SK6W', 'ZC8R', 'CT23', 'BTRM'];
+const kAppVersion = 'F23';
 const kRepeat = {'up', 'down', 'left', 'right', 'plus', 'minus', 'su', 'sd'};
 const kPreset = {'F5', 'F6', 'F7', 'F8', 'F9'};
 
@@ -88,14 +90,14 @@ class Prof {
   bool get white => name == 'CT4D' || name == 'ZH4W' || name == 'SK6W'; // CT6W 흰색 LED (ZT3AC 는 RGB, 기본 빨강)
   Color get dig => white ? const Color(0xFFF4F6FA) : cLed;
   Color get digOff => white ? const Color(0xFF1C1D20) : cLedOff;
-  String get title => name == 'ZC8R' ? '6자리 대형타이머(ZCT8R)' : name == 'SK6R' ? '6자리타이머(9016R)' : name == 'SK6W' ? '6자리타이머(9016W)' : name == 'ZC6D' ? '6자리타이머(ZCT3R6)' : name == 'CT6D' ? '6자리타이머(CT-6D)' : name == 'ZT4D'
+  String get title => name == 'CT23' ? '4자리타이머(CT23AC)' : name == 'ZC8R' ? '6자리 대형타이머(ZCT8R)' : name == 'SK6R' ? '6자리타이머(9016R)' : name == 'SK6W' ? '6자리타이머(9016W)' : name == 'ZC6D' ? '6자리타이머(ZCT3R6)' : name == 'CT6D' ? '6자리타이머(CT-6D)' : name == 'ZT4D'
           ? '4자리타이머(ZT-4D)'
           : name == 'ZT8D'
               ? '4자리타이머(ZT8AC)'
               : name == 'ZH4W'
                   ? '4자리 양면시계(ZH65DW)'
                   : name == 'ZH4R' ? '4자리 양면시계(ZH65DR)' : '4자리타이머(CT-4D)';
-  String get models => name == 'ZC8R' ? 'ZCT8R 대형 ' : name == 'SK6R' ? 'SKOC-9016 · 9016R 빨강 ' : name == 'SK6W' ? 'SKOC-9016 · 9016W 흰색 ' : name == 'ZC6D' ? 'ZCT3R6 ' : name == 'CT6D'
+  String get models => name == 'CT23' ? 'CT23AC ' : name == 'ZC8R' ? 'ZCT8R 대형 ' : name == 'SK6R' ? 'SKOC-9016 · 9016R 빨강 ' : name == 'SK6W' ? 'SKOC-9016 · 9016W 흰색 ' : name == 'ZC6D' ? 'ZCT3R6 ' : name == 'CT6D'
       ? 'CT15R · CT23C · CT5C · CT5GL · FPCT5R 공용 '
       : name == 'ZT4D' ? 'ZT3AC · ZH65C 공용 ' : name == 'ZT8D' ? 'ZT8AC ' : name == 'ZH4W' ? 'ZH65DW · 흰색 ' : name == 'ZH4R' ? 'ZH65DR · 빨강 ' : '';
 }
@@ -175,6 +177,12 @@ const pZT8D = Prof('ZT8D', 300.0, [8.0, 72.0, 170.0, 234.0], [4, 5, 2, 3], [_c6,
   'su': 0x04, 'sd': 0x03, 'plus': 0x0E, 'minus': 0x0C, 'lap': 0x10, 'lap1': 0x23, 'lap2': 0x41, 'reca': 0x44, 'pwr': 0x13,
 }, true); // 시각 맞추기 = AA 09 (R93)
 
+// F22: CT23AC 4자리 (CT15R 기판: 숫자 b5 b4 : b3 b2, PM b5.7, 반복 b4.0, 콜론 b3.7, RTIM b2.0, READY b1.7, MUTE b0.0)
+final pCT23 = Prof('CT23', 300.0, [8.0, 72.0, 170.0, 234.0], [5, 4, 3, 2], [_tt, _uu, _tt, _uu],
+    [(150.0, 40.0, 3, 0x80), (146.0, 76.0, 3, 0x80)],
+    [('PM', 5, 0x80), ('READY', 1, 0x80), ('반복', 4, 0x01), ('MUTE', 0, 0x01), ('RTIM', 2, 0x01), ('BT', -1, 0)],
+    {...pCT6D.keys, 'F12': 0x52, 'lap1': 0x23, 'lap2': 0x41, 'lap3': 0x05}, true); // F12 숫자 게임, LA1/LA2/LA3
+
 // F13: ZCT3R6 (콜론 b3.7, PM b4.7, READY b1.7, 반복 b5.7, MUTE b0.7, RTIM b2.7)
 const pZC6D = Prof('ZC6D', 440.0, [8.0, 72.0, 166.0, 230.0, 324.0, 388.0], [5, 4, 3, 2, 1, 0], [_za, _zb, _za, _zb, _za, _zb],
     [(150.0, 40.0, 3, 0x80), (146.0, 76.0, 3, 0x80), (308.0, 40.0, 3, 0x80), (304.0, 76.0, 3, 0x80)],
@@ -191,13 +199,15 @@ const pZC6D = Prof('ZC6D', 440.0, [8.0, 72.0, 166.0, 230.0, 324.0, 388.0], [5, 4
 final List<(Prof, String)> kModels = [
   (pCT6D, 'CT15R 등 6자리'), (pCT4D, 'CT6W 4자리'), (pZT4D, 'ZT3AC · ZH65C'), (pZT8D, 'ZT8AC'),
   (pZH4W, 'ZH65DW 흰색'), (pZH4R, 'ZH65DR 빨강'), (pZC6D, 'ZCT3R6'), (pSK6R, '9016R 빨강'),
-  (pSK6W, '9016W 흰색'), (pZC8R, 'ZCT8R 대형'),
+  (pSK6W, '9016W 흰색'), (pZC8R, 'ZCT8R 대형'), (pCT23, 'CT23AC 4자리'),
 ]; // kModels[n-1] = 모델 n
 
 // F19: 목록에 보일 제목 - 괄호 (CT-6D) 등을 뺌
 String plainTitle(Prof p) => p.title.replaceAll(RegExp(r'\s*\(.*?\)'), '');
 
-Prof profOf(String? n) => (n ?? '').startsWith('ZC8R')
+Prof profOf(String? n) => (n ?? '').startsWith('CT23')
+    ? pCT23
+    : (n ?? '').startsWith('ZC8R')
     ? pZC8R
     : (n ?? '').startsWith('SK6W')
     ? pSK6W
@@ -315,6 +325,7 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
       if (!mounted) return;
       setState(() {
         if (v == 'CT6D' || v == 'CT15R') _p = pCT6D;
+        if (v == 'CT23') _p = pCT23;
         if (v == 'ZT4D') _p = pZT4D;
         if (v == 'ZT8D') _p = pZT8D;
         if (v == 'ZH4D' || v == 'ZH4W') _p = pZH4W;
@@ -1063,7 +1074,7 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
                 _fold('기타 기능', [
                   _grid(4, _only([
                     ('su', 'SU'), ('sd', 'SD'), ('plus', '＋'), ('minus', '－'),
-                    ('lap', 'LAP'), ('lap1', 'LAP1'), ('lap2', 'LAP2'), ('reca', 'RECA'),
+                    ('lap', 'LAP'), ('lap1', _la('1')), ('lap2', _la('2')), ('lap3', _la('3')), ('reca', 'RECA'),
                   ].map((b) => (b.$1, _btn(b.$2, b.$1, enabled: on))))),
                   const SizedBox(height: 8),
                   Row(children: [
@@ -1215,10 +1226,10 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
         ]),
         const SizedBox(height: 12),
         _panel('기타 기능', [
-          if (_only([('su', _e), ('sd', _e), ('plus', _e), ('minus', _e), ('lap', _e), ('lap1', _e), ('lap2', _e), ('reca', _e)]).isNotEmpty) ...[
+          if (_only([('su', _e), ('sd', _e), ('plus', _e), ('minus', _e), ('lap', _e), ('lap1', _e), ('lap2', _e), ('lap3', _e), ('reca', _e)]).isNotEmpty) ...[
             _grid(4, _only([
               ('su', 'SU'), ('sd', 'SD'), ('plus', '＋'), ('minus', '－'),
-              ('lap', 'LAP'), ('lap1', 'LAP1'), ('lap2', 'LAP2'), ('reca', 'RECA'),
+              ('lap', 'LAP'), ('lap1', _la('1')), ('lap2', _la('2')), ('lap3', _la('3')), ('reca', 'RECA'),
             ].map((b) => (b.$1, _btn(b.$2, b.$1, enabled: on))))),
             const SizedBox(height: 8),
           ],
@@ -1374,6 +1385,8 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
   }
 
   // 이 제품에 없는 버튼(코드 null)은 빼고 격자에 넣음
+  String _la(String n) => _p.name == 'CT23' ? 'LA$n' : 'LAP$n'; // F23: CT23AC 리모컨 표기
+
   List<Widget> _only(Iterable<(String, Widget)> items) =>
       [for (final (id, w) in items) if (_p.keys[id] != null) w];
 
