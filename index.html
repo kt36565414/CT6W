@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <meta name="theme-color" content="#111214">
 <title>타이머 리모컨 (CT-4D / CT-6D / ZT-4D / ZT8AC)</title>
+<!-- A26 2026-12-11: ZCT8R R14 오른쪽 콜론만 켜지는 화면 (바이트 6 bit1) -->
 <!-- A25 2026-12-10: CT23AC LA3 버튼 (IR 0x05), CT23AC 는 LA1/LA2/LA3 로 표시 -->
 <!-- A24 2026-12-10: CT23AC 4자리 (CT23-, 모델 11) 추가 -->
 <!-- A23 2026-12-09: 모든 제품에 새 배치 (시작/리셋 -> 설정판 -> 숫자 -> 모드 -> 기타 기능) 적용 -->
@@ -222,7 +223,7 @@ body.lz #bTime{grid-column:auto}
   <div class="row"><button id="mNo">취소</button><button id="mYes" class="ok">확인</button></div>
 </div></div>
 
-<p class="note">버튼은 IR 리모컨과 같은 동작을 합니다. 화면은 시계 본체에서 받은 그대로 표시됩니다.<br><span id="models"></span>(앱 A25)</p>
+<p class="note">버튼은 IR 리모컨과 같은 동작을 합니다. 화면은 시계 본체에서 받은 그대로 표시됩니다.<br><span id="models"></span>(앱 A26)</p>
 
 <script>
 {
@@ -284,7 +285,8 @@ PROF.SK6R=Object.assign({},PROF.CT4D,{name:'SK6R',title:'6자리타이머(9016R)
   colons:[[150,40,2,0x80],[146,76,2,0x80],[308,40,2,0x80],[304,76,2,0x80]],
   leds:[['PM',3,0x80],['READY',5,0x80],['반복',1,0x80],['MUTE',0,0x80],['BT',4,0x80]]});   /* A18 */
 PROF.SK6W=Object.assign({},PROF.SK6R,{name:'SK6W',title:'6자리타이머(9016W)',models:'SKOC-9016 · 9016W 흰색 '});
-PROF.ZC8R=Object.assign({},PROF.SK6R,{name:'ZC8R',title:'6자리 대형타이머(ZCT8R)',models:'ZCT8R 대형 '});   /* A20 */
+PROF.ZC8R=Object.assign({},PROF.SK6R,{name:'ZC8R',title:'6자리 대형타이머(ZCT8R)',models:'ZCT8R 대형 ',
+  colons:[[150,40,2,0x80],[146,76,2,0x80],[308,40,6,0x02],[304,76,6,0x02]]});   /* A20, A26: 오른쪽 콜론 = R14 바이트 6 bit1 */
 /* A24: CT23AC 4자리 (CT15R 기판: 숫자 b5 b4 : b3 b2, PM b5.7, 반복 b4.0, 콜론 b3.7, RTIM b2.0, READY b1.7, MUTE b0.0) */
 PROF.CT23=Object.assign({},PROF.CT6D,{name:'CT23',title:'4자리타이머(CT23AC)',models:'CT23AC ',
   w:300,xs:[8,72,170,234],order:[5,4,3,2],seg:[TT,UU,TT,UU],
