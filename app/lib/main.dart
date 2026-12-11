@@ -1,3 +1,4 @@
+// F24 (2026-12-11): ZCT8R R14 오른쪽 콜론만 켜지는 화면 (바이트 6 bit1)
 // F23 (2026-12-10): CT23AC LA3 버튼 추가 (IR 0x05). CT23AC 는 LAP1/LAP2/LAP3 대신 LA1/LA2/LA3 로 표시
 // F22 (2026-12-10): CT23AC 4자리 (CT23-, 모델 11) 추가. CT15R 과 같은 기판·버튼 코드, 화면 b5 b4 : b3 b2
 // F21 (2026-12-09): 모든 제품에 새 배치 (시작/리셋 -> 설정판 -> 숫자 -> 모드 -> 기타 기능) 적용
@@ -61,7 +62,7 @@ const kNus = '6e400001-b5a3-f393-e0a9-e50e24dcca9e';
 const kRx = '6e400002-b5a3-f393-e0a9-e50e24dcca9e'; // 휴대폰 -> 시계 (쓰기)
 const kTx = '6e400003-b5a3-f393-e0a9-e50e24dcca9e'; // 시계 -> 휴대폰 (알림)
 const kPrefixes = ['CT4D', 'CT6D', 'CT6W', 'CT15R', 'ZT4D', 'ZT8D', 'ZH4D', 'ZH4W', 'ZH4R', 'ZC6D', 'SK6R', 'SK6W', 'ZC8R', 'CT23', 'BTRM'];
-const kAppVersion = 'F23';
+const kAppVersion = 'F24';
 const kRepeat = {'up', 'down', 'left', 'right', 'plus', 'minus', 'su', 'sd'};
 const kPreset = {'F5', 'F6', 'F7', 'F8', 'F9'};
 
@@ -118,7 +119,9 @@ final pSK6R = Prof('SK6R', 440.0, [8.0, 72.0, 166.0, 230.0, 324.0, 388.0], [1, 0
     [('PM', 3, 0x80), ('READY', 5, 0x80), ('반복', 1, 0x80), ('MUTE', 0, 0x80), ('BT', 4, 0x80)], pCT4D.keys, true);
 final pSK6W = Prof('SK6W', pSK6R.w, pSK6R.xs, pSK6R.order, pSK6R.seg, pSK6R.colons, pSK6R.leds, pCT4D.keys, true);
 // F17: ZCT8R = 9016 과 같은 바이트 (펌웨어가 9016 순서로 보냄)
-final pZC8R = Prof('ZC8R', pSK6R.w, pSK6R.xs, pSK6R.order, pSK6R.seg, pSK6R.colons, pSK6R.leds, pCT4D.keys, true);
+final pZC8R = Prof('ZC8R', pSK6R.w, pSK6R.xs, pSK6R.order, pSK6R.seg,
+    [(150.0, 40.0, 2, 0x80), (146.0, 76.0, 2, 0x80), (308.0, 40.0, 6, 0x02), (304.0, 76.0, 6, 0x02)], // F24: 오른쪽 = R14 바이트 6
+    pSK6R.leds, pCT4D.keys, true);
 
 // F11: ZH65DW 4자리 양면시계 (실제 출력 6바이트, 회전 전)
 const pZH4W = Prof('ZH4W', 300.0, [8.0, 72.0, 170.0, 234.0], [2, 3, 4, 5], [_zs, _zs, _zs, _zs],
@@ -1573,7 +1576,7 @@ class SegPainter extends CustomPainter {
     }
     final on = onP(cM), glow = glowP(cM);
     for (final (x, y, i, m) in p.colons) {
-      final lit = (f[i] & m) != 0;
+      final lit = i < f.length && (f[i] & m) != 0; // F24: 6바이트 프레임(R05)에도 안전
       if (lit) canvas.drawCircle(Offset(x, y), 6, glow);
       canvas.drawCircle(Offset(x, y), 6, lit ? on : off);
     }
