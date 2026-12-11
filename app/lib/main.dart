@@ -1,3 +1,4 @@
+// F25 (2026-12-11): 기타 기능을 화면 위 떠 있는 창으로 열기 (끌어서 위치 이동, ✕ 로 닫기)
 // F24 (2026-12-11): ZCT8R R14 오른쪽 콜론만 켜지는 화면 (바이트 6 bit1)
 // F23 (2026-12-10): CT23AC LA3 버튼 추가 (IR 0x05). CT23AC 는 LAP1/LAP2/LAP3 대신 LA1/LA2/LA3 로 표시
 // F22 (2026-12-10): CT23AC 4자리 (CT23-, 모델 11) 추가. CT15R 과 같은 기판·버튼 코드, 화면 b5 b4 : b3 b2
@@ -62,7 +63,7 @@ const kNus = '6e400001-b5a3-f393-e0a9-e50e24dcca9e';
 const kRx = '6e400002-b5a3-f393-e0a9-e50e24dcca9e'; // 휴대폰 -> 시계 (쓰기)
 const kTx = '6e400003-b5a3-f393-e0a9-e50e24dcca9e'; // 시계 -> 휴대폰 (알림)
 const kPrefixes = ['CT4D', 'CT6D', 'CT6W', 'CT15R', 'ZT4D', 'ZT8D', 'ZH4D', 'ZH4W', 'ZH4R', 'ZC6D', 'SK6R', 'SK6W', 'ZC8R', 'CT23', 'BTRM'];
-const kAppVersion = 'F24';
+const kAppVersion = 'F25';
 const kRepeat = {'up', 'down', 'left', 'right', 'plus', 'minus', 'su', 'sd'};
 const kPreset = {'F5', 'F6', 'F7', 'F8', 'F9'};
 
@@ -1037,7 +1038,8 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
     }
     return Scaffold(
       body: SafeArea(
-        child: Center(
+        child: Stack(children: [
+        Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 520),
             child: ListView(
@@ -1093,6 +1095,71 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
                 Text('버튼은 IR 리모컨과 같은 동작을 합니다. 화면은 시계 본체에서 받은 그대로 표시됩니다.\n${_p.models}(앱 $kAppVersion)',
                     style: const TextStyle(fontSize: 13, color: cDim)),
               ],
+            ),
+          ),
+        ),
+        if (_etcPop && _p.lz) _etcFloat(on),
+        ]),
+      ),
+    );
+  }
+
+  // F25: 떠 있는 기타 기능 창
+  bool _etcPop = false;
+  double _etcTop = 0;
+  final GlobalKey _faceKey = GlobalKey();
+
+  void _openEtc() {
+    double top = 160;
+    final fb = _faceKey.currentContext?.findRenderObject() as RenderBox?;
+    if (fb != null && fb.hasSize) {
+      final y = fb.localToGlobal(Offset(0, fb.size.height)).dy - MediaQuery.of(context).padding.top;
+      top = y + 8;
+    }
+    final h = MediaQuery.of(context).size.height;
+    setState(() {
+      _etcTop = top.clamp(0.0, h * 0.6);
+      _etcPop = true;
+    });
+  }
+
+  Widget _etcFloat(bool on) {
+    final h = MediaQuery.of(context).size.height;
+    return Positioned(
+      top: _etcTop,
+      left: 0,
+      right: 0,
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 520),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Material(
+              color: cPanel,
+              elevation: 12,
+              shadowColor: Colors.black,
+              borderRadius: BorderRadius.circular(14),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(10, 0, 10, 12),
+                child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onVerticalDragUpdate: (d) => setState(() => _etcTop = (_etcTop + d.delta.dy).clamp(0.0, h - 160)),
+                    child: Row(children: [
+                      const Icon(Icons.drag_indicator, color: cDim, size: 20),
+                      const SizedBox(width: 6),
+                      const Expanded(child: Padding(
+                          padding: EdgeInsets.symmetric(vertical: 12),
+                          child: Text('기타 기능  (끌어서 이동)', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 15)))),
+                      IconButton(
+                          tooltip: '닫기',
+                          icon: const Icon(Icons.close),
+                          onPressed: () => setState(() => _etcPop = false)),
+                    ]),
+                  ),
+                  ..._etcKids(on),
+                ]),
+              ),
             ),
           ),
         ),
@@ -1202,7 +1269,7 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
   List<Widget> _bodyZ(bool on) => [
         _topBar(),
         const SizedBox(height: 10),
-        _face(),
+        KeyedSubtree(key: _faceKey, child: _face()),
         const SizedBox(height: 14),
         Row(children: [
           Expanded(flex: 14, child: _btn('시작 / 정지', 'ok', bg: cGo, h: 76, fs: 22, bold: true, enabled: on)),
@@ -1228,7 +1295,33 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
           _mode('시계', 'clk', cPurple),
         ]),
         const SizedBox(height: 12),
-        _panel('기타 기능', [
+        Container(
+          padding: const EdgeInsets.fromLTRB(10, 4, 10, 12),
+          decoration: BoxDecoration(color: cPanel, borderRadius: BorderRadius.circular(14)),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            _etcHead(),
+            if (!_etcPop) ...[const SizedBox(height: 4), ..._etcKids(on)],
+          ]),
+        ),
+        const SizedBox(height: 14),
+        Text('버튼은 IR 리모컨과 같은 동작을 합니다. 화면은 시계 본체에서 받은 그대로 표시됩니다.\n${_p.models}(앱 $kAppVersion)',
+            style: const TextStyle(fontSize: 13, color: cDim)),
+      ];
+
+  // F25: 기타 기능 제목 + "화면 위로 띄우기"
+  Widget _etcHead() => Row(children: [
+        const Padding(
+            padding: EdgeInsets.fromLTRB(4, 6, 0, 6),
+            child: Text('기타 기능', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 15))),
+        const Spacer(),
+        TextButton.icon(
+          onPressed: _etcPop ? () => setState(() => _etcPop = false) : _openEtc,
+          icon: Icon(_etcPop ? Icons.close : Icons.open_in_new, size: 18),
+          label: Text(_etcPop ? '띄운 창 닫기' : '화면 위로 띄우기'),
+        ),
+      ]);
+
+  List<Widget> _etcKids(bool on) => [
           if (_only([('su', _e), ('sd', _e), ('plus', _e), ('minus', _e), ('lap', _e), ('lap1', _e), ('lap2', _e), ('lap3', _e), ('reca', _e)]).isNotEmpty) ...[
             _grid(4, _only([
               ('su', 'SU'), ('sd', 'SD'), ('plus', '＋'), ('minus', '－'),
@@ -1245,10 +1338,6 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
             const SizedBox(height: 8),
             _raw('휴대폰 시각으로 시계 맞추기', _syncTime, enabled: on),
           ],
-        ]),
-        const SizedBox(height: 14),
-        Text('버튼은 IR 리모컨과 같은 동작을 합니다. 화면은 시계 본체에서 받은 그대로 표시됩니다.\n${_p.models}(앱 $kAppVersion)',
-            style: const TextStyle(fontSize: 13, color: cDim)),
       ];
 
   static const Widget _e = SizedBox();
