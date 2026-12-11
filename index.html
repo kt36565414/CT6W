@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <meta name="theme-color" content="#111214">
 <title>타이머 리모컨 (CT-4D / CT-6D / ZT-4D / ZT8AC)</title>
+<!-- A27 2026-12-11: 기타 기능을 화면 위 떠 있는 창으로 열기 (제목을 끌어서 이동, ✕ 로 닫기) -->
 <!-- A26 2026-12-11: ZCT8R R14 오른쪽 콜론만 켜지는 화면 (바이트 6 bit1) -->
 <!-- A25 2026-12-10: CT23AC LA3 버튼 (IR 0x05), CT23AC 는 LA1/LA2/LA3 로 표시 -->
 <!-- A24 2026-12-10: CT23AC 4자리 (CT23-, 모델 11) 추가 -->
@@ -147,6 +148,19 @@ body.lz #dEtc .tools{margin-top:0}
 body.lz #etcRow{grid-template-columns:1fr}
 body.lz #bTime{grid-column:auto}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+/* A27: 떠 있는 기타 기능 창 */
+#dEtc summary{display:flex;align-items:center}
+#etcUp{margin-left:auto;padding:5px 10px;font-size:12px;line-height:1.2;border-radius:9px;background:var(--key);color:var(--ink);border:0}
+#dEtc summary::after{float:none;margin-left:10px}
+#dEtc.pop summary::after{margin-left:auto}
+#dEtc.pop{position:fixed;z-index:50;left:50%;transform:translateX(-50%);width:min(496px,calc(100% - 24px));margin:0;
+  box-shadow:0 10px 30px rgba(0,0,0,.65),0 0 0 1px #3a3d44}
+#dEtc.pop summary{cursor:grab;touch-action:none}
+#dEtc.pop summary::before{content:"⠿ ";color:var(--dim)}
+#dEtc.pop summary::after{content:"✕";font-size:18px;color:var(--ink)}
+#dEtc.pop #etcUp{display:none}
+#dEtc.pop .etcHint{display:inline}
+.etcHint{display:none;font-weight:400;font-size:12px;color:var(--dim);margin-left:6px}
 </style>
 </head>
 <body>
@@ -206,7 +220,7 @@ body.lz #bTime{grid-column:auto}
 </details>
 
 <details id="dEtc">
-  <summary>기타 기능</summary>
+  <summary>기타 기능<span class="etcHint">끌어서 이동</span><button id="etcUp" type="button">화면 위로 띄우기</button></summary>
   <div class="g4">
     <button data-id="su">SU</button><button data-id="sd">SD</button><button data-id="plus">＋</button><button data-id="minus">－</button>
     <button data-id="lap">LAP</button><button data-id="lap1">LAP1</button><button data-id="lap2">LAP2</button><button data-id="lap3">LAP3</button><button data-id="reca">RECA</button>
@@ -223,7 +237,7 @@ body.lz #bTime{grid-column:auto}
   <div class="row"><button id="mNo">취소</button><button id="mYes" class="ok">확인</button></div>
 </div></div>
 
-<p class="note">버튼은 IR 리모컨과 같은 동작을 합니다. 화면은 시계 본체에서 받은 그대로 표시됩니다.<br><span id="models"></span>(앱 A26)</p>
+<p class="note">버튼은 IR 리모컨과 같은 동작을 합니다. 화면은 시계 본체에서 받은 그대로 표시됩니다.<br><span id="models"></span>(앱 A27)</p>
 
 <script>
 {
@@ -649,6 +663,37 @@ if(!navigator.bluetooth){
   $('conn').disabled=true;
 }
 }
+
+/* ---------- A27: 기타 기능 떠 있는 창 ---------- */
+(function(){
+  const $=id=>document.getElementById(id);
+  const d=$('dEtc'),sm=d.querySelector('summary');
+  let drag=null,moved=false;
+  function place(top){const h=window.innerHeight,r=d.getBoundingClientRect();
+    d.style.top=Math.max(0,Math.min(top,h-Math.min(r.height,h*0.5)))+'px';}
+  $('etcUp').addEventListener('click',e=>{
+    e.preventDefault();e.stopPropagation();
+    window.scrollTo(0,0);                       /* 숫자 화면이 보이도록 맨 위로 */
+    const fb=$('face').getBoundingClientRect();
+    d.open=true;d.classList.add('pop');place(fb.bottom+8);
+  });
+  sm.addEventListener('pointerdown',e=>{
+    if(!d.classList.contains('pop')||e.target.id==='etcUp')return;
+    drag={y:e.clientY,top:parseFloat(d.style.top)||0};moved=false;sm.setPointerCapture(e.pointerId);
+  });
+  sm.addEventListener('pointermove',e=>{
+    if(!drag)return;const dy=e.clientY-drag.y;
+    if(Math.abs(dy)>5)moved=true;
+    if(moved)place(drag.top+dy);
+  });
+  sm.addEventListener('pointerup',()=>{drag=null;});
+  sm.addEventListener('click',e=>{
+    if(!d.classList.contains('pop'))return;
+    e.preventDefault();
+    if(moved){moved=false;return;}          /* 끈 것은 닫기가 아님 */
+    d.classList.remove('pop');d.style.top='';  /* 제목 누르기 = 닫기 (✕) */
+  });
+})();
 </script>
 </body>
 </html>
