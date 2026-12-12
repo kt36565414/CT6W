@@ -5,7 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <meta name="theme-color" content="#111214">
 <title>타이머 리모컨 (CT-4D / CT-6D / ZT-4D / ZT8AC)</title>
-<!-- A30 2026-12-12: 모드(F1~F12, F0, 시계) 버튼도 '화면 위로 띄우기' (끌어서 이동, ✕ 닫기).
+<!-- A34 2026-12-12: 축하 팡파르 앞에 원본 도입 마지막 1초(스네어 몰아치기) 추가 (snd/fanfare_party3.mp3, 13.3초).
+     A33 2026-12-12: 축하 팡파르 재배치 - 도입 없이 본곡부터 (snd/fanfare_party2.mp3, 12.3초).
+     A32 2026-12-12: 축하 팡파르를 흥겨운 곡으로 바꿈 (snd/fanfare_party.mp3, 자체 작곡 14.7초, 150 BPM).
+     A31 2026-12-12: 종소리 = 실제 복싱 벨 녹음(snd/boxing_bell.mp3), '축하 팡파르(길게)' 추가(snd/fanfare_long.mp3, 자체 작곡 13.7초).
+     A30 2026-12-12: 모드(F1~F12, F0, 시계) 버튼도 '화면 위로 띄우기' (끌어서 이동, ✕ 닫기).
      A29 2026-12-12: 부저 소리 설정에 '본체 부저 끄기 (블루투스 스피커로만)'. 핑 0xFD = 본체 조용히 10초 (CT23AC R10~).
      A28 2026-12-12: 부저 소리를 휴대폰으로 (AA 12 01 cn sum, CT23AC R8~). 리모컨 설정 5 = 부저 소리 (휴대폰) -->
 <!-- A27 2026-12-11: 기타 기능을 화면 위 떠 있는 창으로 열기 (제목을 끌어서 이동, ✕ 로 닫기) -->
@@ -265,7 +269,7 @@ body.lz #bTime{grid-column:auto}
   <div class="row"><button id="mNo">취소</button><button id="mYes" class="ok">확인</button></div>
 </div></div>
 
-<p class="note">버튼은 IR 리모컨과 같은 동작을 합니다. 화면은 시계 본체에서 받은 그대로 표시됩니다.<br><span id="models"></span>(앱 A30)</p>
+<p class="note">버튼은 IR 리모컨과 같은 동작을 합니다. 화면은 시계 본체에서 받은 그대로 표시됩니다.<br><span id="models"></span>(앱 A34)</p>
 
 <script>
 {
@@ -763,7 +767,7 @@ const SND_KINDS=[
   [6,'휴식 시작 (인터벌)','라운드가 끝나고 휴식으로 바뀔 때','body'],
   [4,'종료 알림','카운트가 끝났을 때 (MUTE 횟수만큼)','body'],
   [7,'미리 알림 (AL)','끝나기 전 경고음','body'],
-  [13,'숫자 맞추기 성공','게임 성공 축하음 (게임이 있는 제품)','melody'],
+  [13,'숫자 맞추기 성공','게임 성공 축하음 (게임이 있는 제품)','fanfare'],
   [14,'숫자 맞추기 실패','게임 실패음 (게임이 있는 제품)','body'],
   [8,'READY 카운트','출발 전 9·8·7… 카운트','body'],
   [9,'출발 신호','READY 마지막 1, PAPS 출발','body'],
@@ -774,11 +778,16 @@ const SND_KINDS=[
   [10,'설정 확인','설정 저장 확인음','body'],
   [15,'LAP 경고','LAP 기록이 가득 찼을 때','body'],
   [1,'버튼음','버튼을 누를 때 (블루투스 스피커는 늦게 날 수 있음)','off']];
-const SND_CHOICES=[['body','본체 소리'],['bell','종소리'],['melody','축하 멜로디'],['file','휴대폰 파일'],['off','끔']];
+const SND_CHOICES=[['body','본체 소리'],['bell','복싱 종소리'],['melody','축하 멜로디 (짧게)'],['fanfare','축하 팡파르 (길게)'],['file','휴대폰 파일'],['off','끔']];
+/* A31: 녹음 소리 파일 (저장소 snd 폴더). 못 읽으면 앱이 만든 소리로 대신함 */
+const SND_ASSET={bell:'snd/boxing_bell.mp3',fanfare:'snd/fanfare_party3.mp3'},BELL_GAP=0.4;
 const Snd=(()=>{
   const ls=(k,d)=>{try{const v=localStorage.getItem(k);return v===null?d:v;}catch(e){return d;}};
   const lset=(k,v)=>{try{localStorage.setItem(k,v);}catch(e){}};
-  let ctx=null;const cache={},userBuf={};
+  let ctx=null;const cache={},userBuf={},assetBuf={};
+  async function asset(kind){if(kind in assetBuf)return assetBuf[kind];const a=ac();if(!a)return null;
+    try{const r=await fetch(SND_ASSET[kind]);if(!r.ok)throw 0;assetBuf[kind]=await a.decodeAudioData(await r.arrayBuffer());}catch(e){assetBuf[kind]=null;}
+    return assetBuf[kind];}
   const ac=()=>{if(!ctx){const C=window.AudioContext||window.webkitAudioContext;if(C)ctx=new C();}if(ctx&&ctx.state==='suspended')ctx.resume();return ctx;};
   const db=()=>new Promise((ok,no)=>{try{const r=indexedDB.open('cmos_snd',1);r.onupgradeneeded=()=>r.result.createObjectStore('f');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error);}catch(e){no(e);}});
   const dbPut=async(k,v)=>{const d=await db();return new Promise(ok=>{const t=d.transaction('f','readwrite');t.objectStore('f').put(v,k);t.oncomplete=ok;t.onerror=ok;});};
@@ -813,8 +822,10 @@ const Snd=(()=>{
       i.onchange=async()=>{const f=i.files&&i.files[0];if(!f){ok(false);return;}const ab=await f.arrayBuffer();await dbPut('u'+code,ab);delete userBuf[code];
         lset('sndn_'+code,f.name);S.setChoice(code,'file');ok(true);};i.click();});},
     async play(code,n,force){const c=force||S.choice(code);if(c==='off')return;const a=ac();if(!a)return;let buf=null;
+      if(c==='bell'||c==='fanfare'){const ab=await asset(c);if(ab){const k=c==='bell'?Math.max(1,Math.min(9,n||1)):1,t0=a.currentTime+0.01;
+        for(let i=0;i<k;i++){const s=a.createBufferSource();s.buffer=ab;s.connect(a.destination);s.start(t0+i*BELL_GAP);}return;}}
       if(c==='file'){if(!userBuf[code]){const ab=await dbGet('u'+code).catch(()=>null);if(ab){try{userBuf[code]=await a.decodeAudioData(ab.slice(0));}catch(e){}}}buf=userBuf[code]||null;}
-      if(!buf){const kind=(c==='file')?'body':c,key=kind+'_'+code+'_'+n;
+      if(!buf){const kind=(c==='file')?'body':(c==='fanfare'?'melody':c),key=kind+'_'+code+'_'+n;
         if(!cache[key]){const d=synth(kind,code,n);const b=a.createBuffer(1,d.length,SR);b.getChannelData(0).set(d);cache[key]=b;}buf=cache[key];}
       const src=a.createBufferSource();src.buffer=buf;src.connect(a.destination);src.start();},
     onTimer(cn){if(S.on)S.play(cn>>4,cn&15);},
