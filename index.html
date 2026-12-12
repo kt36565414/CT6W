@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <meta name="theme-color" content="#111214">
 <title>타이머 리모컨 (CT-4D / CT-6D / ZT-4D / ZT8AC)</title>
+<!-- A28 2026-12-12: 부저 소리를 휴대폰으로 (AA 12 01 cn sum, CT15R R34~). 리모컨 설정 5 = 부저 소리 (휴대폰) -->
 <!-- A27 2026-12-11: 기타 기능을 화면 위 떠 있는 창으로 열기 (제목을 끌어서 이동, ✕ 로 닫기) -->
 <!-- A26 2026-12-11: ZCT8R R14 오른쪽 콜론만 켜지는 화면 (바이트 6 bit1) -->
 <!-- A25 2026-12-10: CT23AC LA3 버튼 (IR 0x05), CT23AC 는 LA1/LA2/LA3 로 표시 -->
@@ -161,6 +162,21 @@ body.lz #bTime{grid-column:auto}
 #dEtc.pop #etcUp{display:none}
 #dEtc.pop .etcHint{display:inline}
 .etcHint{display:none;font-weight:400;font-size:12px;color:var(--dim);margin-left:6px}
+/* A28 부저 소리 설정 화면 */
+#sndPage{display:none;position:fixed;inset:0;z-index:80;background:var(--body);overflow:auto;padding:12px 14px 40px;max-width:520px;margin:0 auto}
+#sndPage .top{display:flex;align-items:center;justify-content:space-between;font-size:18px;margin:4px 0 10px}
+#sndPage .top button{background:var(--key);color:var(--ink);border:0;border-radius:10px;font-size:18px;padding:6px 12px}
+#sndPage .sw{display:flex;gap:10px;align-items:center;font-weight:600;font-size:16px;background:var(--panel);padding:12px;border-radius:12px}
+#sndPage .sw input{width:22px;height:22px}
+#sndPage .sd{color:var(--dim);font-size:12.5px;margin:4px 0}
+#sndPage .sr{background:var(--panel);border-radius:12px;padding:10px 12px;margin:8px 0}
+#sndPage .sh{display:flex;justify-content:space-between;align-items:center}
+#sndPage button{height:auto;min-height:0;line-height:1.3}
+#sndPage .sp{background:var(--key);color:var(--ink);border:0;border-radius:9px;padding:5px 10px;font-size:13px}
+#sndPage .sp:disabled{opacity:.35}
+#sndPage .sc{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+#sndPage .sc button{background:var(--key);color:var(--ink);border:1px solid transparent;border-radius:16px;padding:6px 11px;font-size:13px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#sndPage .sc button.sel{background:#1d3b2a;border-color:var(--go,#1fae5b);color:#bff5d2}
 </style>
 </head>
 <body>
@@ -237,7 +253,7 @@ body.lz #bTime{grid-column:auto}
   <div class="row"><button id="mNo">취소</button><button id="mYes" class="ok">확인</button></div>
 </div></div>
 
-<p class="note">버튼은 IR 리모컨과 같은 동작을 합니다. 화면은 시계 본체에서 받은 그대로 표시됩니다.<br><span id="models"></span>(앱 A27)</p>
+<p class="note">버튼은 IR 리모컨과 같은 동작을 합니다. 화면은 시계 본체에서 받은 그대로 표시됩니다.<br><span id="models"></span>(앱 A28)</p>
 
 <script>
 {
@@ -360,13 +376,14 @@ function parse(){
     while(buf.length&&buf[0]!==0xAA)buf.shift();
     if(buf.length<3)return;
     const t=buf[1];
-    if(!((t===0x0D&&buf[2]>=1&&buf[2]<=12)||(t===0x0E&&buf[2]>=3&&buf[2]<=40)||(t===0x11&&buf[2]===1))){buf.shift();continue;}
+    if(!((t===0x0D&&buf[2]>=1&&buf[2]<=12)||(t===0x0E&&buf[2]>=3&&buf[2]<=40)||(t===0x11&&buf[2]===1)||(t===0x12&&buf[2]===1))){buf.shift();continue;}
     const need=t===0x0D?buf[2]+5:buf[2]+4;
     if(buf.length<need)return;
     let sum=0;for(let i=1;i<need-1;i++)sum=(sum+buf[i])&255;
     if(sum===buf[need-1]){
       if(t===0x0D){lastFrame=buf.slice(4,need-1);draw(lastFrame);lastRx=Date.now();}
       else if(t===0x11)onModel(buf[3]);
+      else if(t===0x12)Snd.onTimer(buf[3]);   /* A28 부저 소리 */
       else onLock(buf.slice(3,need-1));
       buf=buf.slice(need);
     }
@@ -499,9 +516,11 @@ async function chooseModel(){
   status('모델 저장 ('+MODEL_LIST[n][1]+') - 모듈이 다시 시작합니다','wait');
 }
 $('bSet').addEventListener('click',async()=>{
+  const what=await ask('리모컨 설정','1 = 타이머 이름 바꾸기\n2 = 비밀번호 정하기\n3 = 비밀번호 없애기\n4 = 모델(제품) 바꾸기\n5 = 부저 소리 (휴대폰)','',{max:1,ph:'1 ~ 5'});
+  if(what==='5'){sndPage();return;}                                   /* A28: 연결 없이도 설정 */
+  if(what===null)return;
   if(!rxc){status('먼저 연결해 주세요');return;}
   if(lk.has&&!lk.ok){askPin();return;}
-  const what=await ask('리모컨 설정','1 = 타이머 이름 바꾸기\n2 = 비밀번호 정하기\n3 = 비밀번호 없애기\n4 = 모델(제품) 바꾸기','',{max:1,ph:'1 ~ 4'});
   if(what==='1'){
     const n=await ask('타이머 이름','블루투스 이름 뒤에 붙습니다 (예: 1번 링). 한글 8자까지 · 비우면 기본 이름',lk.alias,{max:12,ph:'1번 링'});
     if(n===null)return;
@@ -694,6 +713,88 @@ if(!navigator.bluetooth){
     d.classList.remove('pop');d.style.top='';  /* 제목 누르기 = 닫기 (✕) */
   });
 })();
+
+/* ---------- A28: 부저 소리를 휴대폰으로 (AA 12 01 cn sum, CT15R R34~) ---------- */
+const SND_KINDS=[
+  [5,'라운드 시작 (인터벌)','복싱·운동 라운드 시작. 종소리를 많이 씁니다','body'],
+  [6,'휴식 시작 (인터벌)','라운드가 끝나고 휴식으로 바뀔 때','body'],
+  [4,'종료 알림','카운트가 끝났을 때 (MUTE 횟수만큼)','body'],
+  [7,'미리 알림 (AL)','끝나기 전 경고음','body'],
+  [13,'숫자 맞추기 성공','게임 성공 축하음 (게임이 있는 제품)','melody'],
+  [14,'숫자 맞추기 실패','게임 실패음 (게임이 있는 제품)','body'],
+  [8,'READY 카운트','출발 전 9·8·7… 카운트','body'],
+  [9,'출발 신호','READY 마지막 1, PAPS 출발','body'],
+  [2,'시작 (OK)','OK 로 출발할 때','body'],
+  [3,'정지 (OK)','OK 로 멈출 때','body'],
+  [11,'PAPS 단계','PAPS 단계가 바뀔 때','body'],
+  [12,'PAPS 왕복','PAPS 한 번 왕복마다','body'],
+  [10,'설정 확인','설정 저장 확인음','body'],
+  [1,'버튼음','버튼을 누를 때 (블루투스 스피커는 늦게 날 수 있음)','off']];
+const SND_CHOICES=[['body','본체 소리'],['bell','종소리'],['melody','축하 멜로디'],['file','휴대폰 파일'],['off','끔']];
+const Snd=(()=>{
+  const ls=(k,d)=>{try{const v=localStorage.getItem(k);return v===null?d:v;}catch(e){return d;}};
+  const lset=(k,v)=>{try{localStorage.setItem(k,v);}catch(e){}};
+  let ctx=null;const cache={},userBuf={};
+  const ac=()=>{if(!ctx){const C=window.AudioContext||window.webkitAudioContext;if(C)ctx=new C();}if(ctx&&ctx.state==='suspended')ctx.resume();return ctx;};
+  const db=()=>new Promise((ok,no)=>{try{const r=indexedDB.open('cmos_snd',1);r.onupgradeneeded=()=>r.result.createObjectStore('f');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error);}catch(e){no(e);}});
+  const dbPut=async(k,v)=>{const d=await db();return new Promise(ok=>{const t=d.transaction('f','readwrite');t.objectStore('f').put(v,k);t.oncomplete=ok;t.onerror=ok;});};
+  const dbGet=async k=>{const d=await db();return new Promise(ok=>{const q=d.transaction('f').objectStore('f').get(k);q.onsuccess=()=>ok(q.result);q.onerror=()=>ok(null);});};
+  const SR=22050;
+  function pattern(code,n){const k=Math.max(1,Math.min(9,n||1)),R=(c,a)=>Array.from({length:c},()=>a);
+    switch(code){case 1:return[[80,0]];case 2:return[[500,0]];case 3:return[[100,0]];case 4:return R(k,[1000,500]);
+      case 5:case 6:return R(k,[100,100]);case 7:return R(3,[100,100]);case 8:return[[100,0]];case 9:return[[1000,0]];
+      case 10:return[[100,100],[100,0]];case 11:return R(3,[100,200]);case 12:return[[100,0]];
+      case 13:return[[150,80],[150,80],[150,80],[600,0]];case 14:return[[600,0]];}return[[100,0]];}
+  function synth(kind,code,n){
+    if(kind==='bell'){const k=Math.max(1,Math.min(9,n||1)),f0=820,P=[[1,1,1.6],[2.76,.55,1.1],[5.4,.35,.7],[8.93,.22,.45],[1.5,.25,1.3]],gap=.45;
+      const out=new Float32Array(Math.ceil((gap*(k-1)+2.4)*SR));
+      for(let s=0;s<k;s++){const st=Math.round(s*gap*SR);for(let i=0;st+i<out.length&&i<2.4*SR;i++){const t=i/SR;let v=0;for(const[r,a,d]of P)v+=a*Math.exp(-t/d*2.2)*Math.sin(2*Math.PI*f0*r*t);out[st+i]+=v*Math.min(1,i/(SR*.002))*.32;}}
+      for(let i=0;i<out.length;i++)out[i]=Math.max(-1,Math.min(1,out[i]));return out;}
+    if(kind==='melody'){const N=[[523.25,.14],[659.25,.14],[783.99,.14],[1046.5,.30],[783.99,.14],[1046.5,.60]];
+      const out=new Float32Array(Math.ceil((N.reduce((a,b)=>a+b[1],0)+.3)*SR));let pos=0;
+      for(const[f,d]of N){const len=Math.round(d*SR),ring=Math.round(len+SR*.25);for(let i=0;i<ring&&pos+i<out.length;i++){const t=i/SR,env=Math.min(1,i/(SR*.006))*Math.exp(-t*3);
+        out[pos+i]+=(.6*Math.sin(2*Math.PI*f*t)+.25*Math.sin(4*Math.PI*f*t)+.1*Math.sin(6*Math.PI*f*t))*env*.5;}pos+=len;}
+      for(let i=0;i<out.length;i++)out[i]=Math.max(-1,Math.min(1,out[i]));return out;}
+    const pat=pattern(code,n),tot=pat.reduce((a,p)=>a+p[0]+p[1],0),out=new Float32Array(Math.ceil(tot*SR/1000)+1);let pos=0;
+    for(const[on,off]of pat){const len=Math.round(on*SR/1000);for(let i=0;i<len&&pos+i<out.length;i++){const t=i/SR,env=Math.min(1,Math.min(i,len-i)/(SR*.004));
+      out[pos+i]=(.8*Math.sin(2*Math.PI*2700*t)+.15*Math.sin(2*Math.PI*8100*t))*env*.9;}pos+=len+Math.round(off*SR/1000);}
+    return out;}
+  const S={
+    get on(){return ls('snd_on','0')==='1';}, setOn(v){lset('snd_on',v?'1':'0');},
+    choice(code){const d=SND_KINDS.find(k=>k[0]===code);return ls('snd_'+code,d?d[3]:'body');},
+    setChoice(code,c){lset('snd_'+code,c);},
+    fileName(code){return ls('sndn_'+code,'');},
+    async pick(code){return new Promise(ok=>{const i=document.createElement('input');i.type='file';i.accept='audio/*';
+      i.onchange=async()=>{const f=i.files&&i.files[0];if(!f){ok(false);return;}const ab=await f.arrayBuffer();await dbPut('u'+code,ab);delete userBuf[code];
+        lset('sndn_'+code,f.name);S.setChoice(code,'file');ok(true);};i.click();});},
+    async play(code,n,force){const c=force||S.choice(code);if(c==='off')return;const a=ac();if(!a)return;let buf=null;
+      if(c==='file'){if(!userBuf[code]){const ab=await dbGet('u'+code).catch(()=>null);if(ab){try{userBuf[code]=await a.decodeAudioData(ab.slice(0));}catch(e){}}}buf=userBuf[code]||null;}
+      if(!buf){const kind=(c==='file')?'body':c,key=kind+'_'+code+'_'+n;
+        if(!cache[key]){const d=synth(kind,code,n);const b=a.createBuffer(1,d.length,SR);b.getChannelData(0).set(d);cache[key]=b;}buf=cache[key];}
+      const src=a.createBufferSource();src.buffer=buf;src.connect(a.destination);src.start();},
+    onTimer(cn){if(S.on)S.play(cn>>4,cn&15);},
+    unlock(){ac();}
+  };
+  document.addEventListener('pointerdown',()=>{if(S.on)S.unlock();},{once:false,passive:true});
+  return S;
+})();
+function sndPage(){
+  let pg=document.getElementById('sndPage');
+  if(!pg){pg=document.createElement('div');pg.id='sndPage';document.body.appendChild(pg);}
+  const row=k=>{const c=Snd.choice(k[0]),fn=Snd.fileName(k[0]);
+    return `<div class="sr"><div class="sh"><b>${k[1]}</b><button class="sp" data-p="${k[0]}" ${c==='off'?'disabled':''}>▶ 듣기</button></div>
+    <div class="sd">${k[2]}</div><div class="sc">${SND_CHOICES.map(([v,l])=>`<button data-c="${k[0]}" data-v="${v}" class="${c===v?'sel':''}">${v==='file'&&c==='file'&&fn?fn:l}</button>`).join('')}</div></div>`;};
+  pg.innerHTML=`<div class="top"><b>부저 소리 (휴대폰)</b><button id="sndX">✕</button></div>
+   <label class="sw"><input type="checkbox" id="sndOn" ${Snd.on?'checked':''}> 휴대폰으로 부저 소리 내기</label>
+   <p class="sd">타이머 부저가 울릴 때 휴대폰에서도 소리를 냅니다. 블루투스 스피커에 연결돼 있으면 스피커로 나옵니다 (CT15R R34 이상). 소리 크기는 미디어 볼륨을 따르며, 블루투스 스피커는 0.1~0.3초 늦게 날 수 있습니다. 웹앱은 화면을 켜 두어야 소리가 납니다.</p>
+   ${SND_KINDS.map(row).join('')}`;
+  pg.style.display='block';
+  pg.querySelector('#sndX').onclick=()=>{pg.style.display='none';};
+  pg.querySelector('#sndOn').onchange=e=>{Snd.setOn(e.target.checked);if(e.target.checked)Snd.unlock();};
+  pg.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{const c=+b.dataset.p;Snd.play(c,c===4?2:1);});
+  pg.querySelectorAll('[data-c]').forEach(b=>b.onclick=async()=>{const code=+b.dataset.c,v=b.dataset.v;
+    if(v==='file'){await Snd.pick(code);}else Snd.setChoice(code,v);sndPage();});
+}
 </script>
 </body>
 </html>
