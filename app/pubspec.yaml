@@ -1,7 +1,7 @@
 name: ct6w_remote
 description: CT6W 타이머 스마트폰 리모컨 (ESP32-C3 BLE, Nordic UART)
 publish_to: 'none'
-version: 1.26.0+28
+version: 1.30.0+32
 
 environment:
   sdk: '>=3.3.0 <4.0.0'
@@ -18,3 +18,5 @@ dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/snd/               # F29 복싱 벨 녹음, 축하 팡파르(자체 작곡)

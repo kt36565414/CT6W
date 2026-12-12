@@ -1,6 +1,10 @@
 // F27 (2026-12-12): 부저 소리 설정에 '본체 부저 끄기' (핑 0xFD, CT23AC R10~).
 // F26 (2026-12-12): 부저 소리를 휴대폰으로 (AA 12 01 cn sum, CT23AC R8~). 리모컨 설정 -> 부저 소리 (휴대폰)
 //   종류마다 본체 소리 / 종소리 / 축하 멜로디 / 휴대폰 파일 / 끔. 블루투스 스피커로도 나옴 (lib/sound.dart)
+// F32 (2026-12-12): 축하 팡파르 앞에 도입 1초 추가 (assets/snd/fanfare_party3.mp3).
+// F31 (2026-12-12): 축하 팡파르 재배치 - 본곡부터 (assets/snd/fanfare_party2.mp3).
+// F30 (2026-12-12): 축하 팡파르를 흥겨운 곡으로 바꿈 (assets/snd/fanfare_party.mp3).
+// F29 (2026-12-12): 종소리 = 실제 복싱 벨 녹음, '축하 팡파르(길게)' 추가 (assets/snd).
 // F28 (2026-12-12): 모드(F1~F12, F0, 시계) 버튼도 '화면 위로 띄우기' (끌어서 이동, ✕ 로 닫기).
 // F25 (2026-12-11): 기타 기능을 화면 위 떠 있는 창으로 열기 (끌어서 위치 이동, ✕ 로 닫기)
 // F24 (2026-12-11): ZCT8R R14 오른쪽 콜론만 켜지는 화면 (바이트 6 bit1)
@@ -69,7 +73,7 @@ const kNus = '6e400001-b5a3-f393-e0a9-e50e24dcca9e';
 const kRx = '6e400002-b5a3-f393-e0a9-e50e24dcca9e'; // 휴대폰 -> 시계 (쓰기)
 const kTx = '6e400003-b5a3-f393-e0a9-e50e24dcca9e'; // 시계 -> 휴대폰 (알림)
 const kPrefixes = ['CT4D', 'CT6D', 'CT6W', 'CT15R', 'ZT4D', 'ZT8D', 'ZH4D', 'ZH4W', 'ZH4R', 'ZC6D', 'SK6R', 'SK6W', 'ZC8R', 'CT23', 'BTRM'];
-const kAppVersion = 'F28';
+const kAppVersion = 'F32';
 const kRepeat = {'up', 'down', 'left', 'right', 'plus', 'minus', 'su', 'sd'};
 const kPreset = {'F5', 'F6', 'F7', 'F8', 'F9'};
 

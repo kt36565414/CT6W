@@ -9,6 +9,7 @@ import 'dart:typed_data';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -26,7 +27,7 @@ const kSndKinds = <SndKind>[
   SndKind(6, '휴식 시작 (인터벌)', '라운드가 끝나고 휴식으로 바뀔 때', 'body'),
   SndKind(4, '종료 알림', '카운트가 끝났을 때 (MUTE 횟수만큼)', 'body'),
   SndKind(7, '미리 알림 (AL)', '끝나기 전 경고음', 'body'),
-  SndKind(13, '숫자 맞추기 성공', '게임 성공 축하음 (게임이 있는 제품)', 'melody'),
+  SndKind(13, '숫자 맞추기 성공', '게임 성공 축하음 (게임이 있는 제품)', 'fanfare'),
   SndKind(14, '숫자 맞추기 실패', '게임 실패음 (게임이 있는 제품)', 'body'),
   SndKind(8, 'READY 카운트', '출발 전 9·8·7… 카운트', 'body'),
   SndKind(9, '출발 신호', 'READY 마지막 1, PAPS 출발', 'body'),
@@ -41,8 +42,9 @@ const kSndKinds = <SndKind>[
 
 const kSndChoices = <(String, String)>[
   ('body', '본체 소리'),
-  ('bell', '종소리'),
-  ('melody', '축하 멜로디'),
+  ('bell', '복싱 종소리'),
+  ('melody', '축하 멜로디 (짧게)'),
+  ('fanfare', '축하 팡파르 (길게)'),
   ('file', '휴대폰 파일'),
   ('off', '끔'),
 ];
@@ -128,14 +130,27 @@ class Snd {
     await load();
     final c = force ?? choiceOf(code);
     if (c == 'off') return;
+    if (c == 'fanfare') {                       // F32: 흥겨운 축하 팡파르, 도입 1초 + 본곡 (자체 작곡, 13.3초)
+      final pl = _pl[_next];
+      _next = (_next + 1) % _pl.length;
+      try {
+        await pl.stop();
+        await pl.play(AssetSource('snd/fanfare_party3.mp3'));
+        return;
+      } catch (_) {}
+    }
     String path;
     if (c == 'file' && File(_userPath(code)).existsSync()) {
       path = _userPath(code);
     } else {
-      final kind = c == 'file' ? 'body' : c;
-      path = '$_dir/gen_${kind}_${code}_$n.wav';
+      final kind = c == 'file' ? 'body' : (c == 'fanfare' ? 'melody' : c);
+      path = '$_dir/gen2_${kind}_${code}_$n.wav';
       final f = File(path);
-      if (!f.existsSync()) await f.writeAsBytes(_wav(_synth(kind, code, n)), flush: true);
+      if (!f.existsSync()) {
+        Float32List? s;
+        if (kind == 'bell') s = await _bellRec(n < 1 ? 1 : (n > 9 ? 9 : n));
+        await f.writeAsBytes(_wav(s ?? _synth(kind, code, n)), flush: true);
+      }
     }
     final pl = _pl[_next];
     _next = (_next + 1) % _pl.length;
@@ -191,7 +206,50 @@ class Snd {
     return out;
   }
 
-  // 복싱 종: 맑은 금속음, n 번 (0.45 초 간격), 마지막은 길게 울림
+  // F29: 실제 복싱 벨 녹음(assets/snd/boxing_bell.wav, 22.05 kHz 16비트 모노)을 n 번 (0.4 초 간격) 겹쳐 만듦
+  static Float32List? _bellPcm;
+  static Future<Float32List?> _bellRec(int n) async {
+    try {
+      if (_bellPcm == null) {
+        final bd = await rootBundle.load('assets/snd/boxing_bell.wav');
+        // 'data' 덩어리 찾기
+        var o = 12;
+        while (o + 8 <= bd.lengthInBytes) {
+          final id = String.fromCharCodes(bd.buffer.asUint8List(bd.offsetInBytes + o, 4));
+          final sz = bd.getUint32(o + 4, Endian.little);
+          if (id == 'data') {
+            final cnt = sz ~/ 2;
+            final p = Float32List(cnt);
+            for (var i = 0; i < cnt; i++) {
+              p[i] = bd.getInt16(o + 8 + i * 2, Endian.little) / 32768.0;
+            }
+            _bellPcm = p;
+            break;
+          }
+          o += 8 + sz + (sz & 1);
+        }
+      }
+      final p = _bellPcm;
+      if (p == null) return null;
+      final gap = (0.4 * _sr).round();
+      final out = Float32List(gap * (n - 1) + p.length);
+      for (var s = 0; s < n; s++) {
+        final st = s * gap;
+        for (var i = 0; i < p.length; i++) {
+          out[st + i] += p[i];
+        }
+      }
+      final g = n > 1 ? 0.75 : 1.0;             // 겹칠 때 찌그러지지 않게
+      for (var i = 0; i < out.length; i++) {
+        out[i] = math.max(-1.0, math.min(1.0, out[i] * g));
+      }
+      return out;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  // 복싱 종 (녹음을 못 읽을 때 대신): 맑은 금속음, n 번 (0.45 초 간격), 마지막은 길게 울림
   static Float32List _bell(int n) {
     const f0 = 820.0;
     const parts = [(1.0, 1.0, 1.6), (2.76, 0.55, 1.1), (5.40, 0.35, 0.7), (8.93, 0.22, 0.45), (1.5, 0.25, 1.3)];
