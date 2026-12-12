@@ -1,3 +1,5 @@
+// F26 (2026-12-12): 부저 소리를 휴대폰으로 (AA 12 01 cn sum, CT15R R34~). 리모컨 설정 -> 부저 소리 (휴대폰)
+//   종류마다 본체 소리 / 종소리 / 축하 멜로디 / 휴대폰 파일 / 끔. 블루투스 스피커로도 나옴 (lib/sound.dart)
 // F25 (2026-12-11): 기타 기능을 화면 위 떠 있는 창으로 열기 (끌어서 위치 이동, ✕ 로 닫기)
 // F24 (2026-12-11): ZCT8R R14 오른쪽 콜론만 켜지는 화면 (바이트 6 bit1)
 // F23 (2026-12-10): CT23AC LA3 버튼 추가 (IR 0x05). CT23AC 는 LAP1/LAP2/LAP3 대신 LA1/LA2/LA3 로 표시
@@ -59,11 +61,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:universal_ble/universal_ble.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
+import 'sound.dart';
+
 const kNus = '6e400001-b5a3-f393-e0a9-e50e24dcca9e';
 const kRx = '6e400002-b5a3-f393-e0a9-e50e24dcca9e'; // 휴대폰 -> 시계 (쓰기)
 const kTx = '6e400003-b5a3-f393-e0a9-e50e24dcca9e'; // 시계 -> 휴대폰 (알림)
 const kPrefixes = ['CT4D', 'CT6D', 'CT6W', 'CT15R', 'ZT4D', 'ZT8D', 'ZH4D', 'ZH4W', 'ZH4R', 'ZC6D', 'SK6R', 'SK6W', 'ZC8R', 'CT23', 'BTRM'];
-const kAppVersion = 'F25';
+const kAppVersion = 'F26';
 const kRepeat = {'up', 'down', 'left', 'right', 'plus', 'minus', 'su', 'sd'};
 const kPreset = {'F5', 'F6', 'F7', 'F8', 'F9'};
 
@@ -317,6 +321,7 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
+    Snd.i.load(); // F26 부저 소리 설정
     WidgetsBinding.instance.addObserver(this);
     _ping = Timer.periodic(const Duration(seconds: 4), (_) {
       if (_connected) _key(0xFE); // 핑: LD6 유지 + 화면 다시 보내기
@@ -648,7 +653,7 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
       if (_buf.length < 3) return;
       final len = _buf[2];
       final t = _buf[1];
-      if (!((t == 0x0D && len >= 1 && len <= 12) || (t == 0x0E && len >= 3 && len <= 40) || (t == 0x11 && len == 1))) {
+      if (!((t == 0x0D && len >= 1 && len <= 12) || (t == 0x0E && len >= 3 && len <= 40) || (t == 0x11 && len == 1) || (t == 0x12 && len == 1))) {
         _buf.removeAt(0);
         continue;
       }
@@ -657,6 +662,12 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
       var sum = 0;
       for (var i = 1; i < need - 1; i++) {
         sum = (sum + _buf[i]) & 0xFF;
+      }
+      if (sum == _buf[need - 1] && t == 0x12) {
+        final cn = _buf[3];
+        _buf.removeRange(0, need);
+        Snd.i.onTimer(cn); // F26: 타이머 부저 소리
+        continue;
       }
       if (sum == _buf[need - 1] && t == 0x11) {
         final m = _buf[3];
@@ -810,6 +821,12 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
                                 : 'ESP32 B16 이상에서 사용',
                     style: const TextStyle(color: cDim)),
                 onTap: () => Navigator.pop(c, 5)),
+            ListTile(
+                leading: const Icon(Icons.volume_up_outlined),
+                title: const Text('부저 소리 (휴대폰)'),
+                subtitle: Text(Snd.i.on ? '켜짐 · 종소리, 축하 멜로디, 휴대폰 파일' : '꺼짐 · 타이머 부저를 휴대폰·블루투스 스피커로',
+                    style: const TextStyle(color: cDim)),
+                onTap: () => Navigator.pop(c, 6)),
             SwitchListTile(
               secondary: const Icon(Icons.near_me),
               title: const Text('근처 오면 자동 연결'),
@@ -827,6 +844,11 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
       ),
     );
     if (what == null || !mounted) return;
+    if (what == 6) {
+      await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SoundPage()));
+      if (mounted) setState(() {});
+      return;
+    }
     if (what == 1) {
       if (_connected) await _disconnect();
       _start(pickAlways: true);
