@@ -1,5 +1,5 @@
 // F26: 타이머 부저 소리를 휴대폰으로 내기
-//  - 타이머(CT15R R34~)가 부저를 울릴 때 AA 12 01 cn sum 을 보냄 (cn = 종류<<4 | 횟수)
+//  - 타이머(CT23AC R8~)가 부저를 울릴 때 AA 12 01 cn sum 을 보냄 (cn = 종류<<4 | 횟수)
 //  - 종류마다: 본체 소리(기본) / 종소리 / 축하 멜로디 / 휴대폰 파일 / 끔
 //  - 휴대폰이 블루투스 스피커·이어폰에 연결돼 있으면 소리는 그쪽으로 나감
 import 'dart:io';
@@ -35,6 +35,7 @@ const kSndKinds = <SndKind>[
   SndKind(11, 'PAPS 단계', 'PAPS 단계가 바뀔 때', 'body'),
   SndKind(12, 'PAPS 왕복', 'PAPS 한 번 왕복마다', 'body'),
   SndKind(10, '설정 확인', '설정 저장 확인음', 'body'),
+  SndKind(15, 'LAP 경고', 'LAP 기록이 가득 찼을 때', 'body'),
   SndKind(1, '버튼음', '버튼을 누를 때 (블루투스 스피커는 늦게 날 수 있음)', 'off'),
 ];
 
@@ -150,7 +151,8 @@ class Snd {
       case 10: return [(100, 100), (100, 0)];
       case 11: return List.generate(3, (_) => (100, 200));
       case 12: return [(100, 0)];
-      case 13: return [(150, 80), (150, 80), (150, 80), (600, 0)];
+      case 13: return [for (var r = 0; r < k; r++) ...[(100, 100), (100, 100), (1000, 500)]];
+      case 15: return [(200, 200), (200, 0)];
       case 14: return [(600, 0)];
     }
     return [(100, 0)];
@@ -284,7 +286,7 @@ class _SoundPageState extends State<SoundPage> {
           : ListView(padding: const EdgeInsets.fromLTRB(12, 4, 12, 32), children: [
               SwitchListTile(
                 title: const Text('휴대폰으로 부저 소리 내기', style: TextStyle(fontWeight: FontWeight.w600)),
-                subtitle: const Text('타이머 부저가 울릴 때 휴대폰에서도 소리를 냅니다. 블루투스 스피커에 연결돼 있으면 스피커로 나옵니다. (CT15R R34 이상)',
+                subtitle: const Text('타이머 부저가 울릴 때 휴대폰에서도 소리를 냅니다. 블루투스 스피커에 연결돼 있으면 스피커로 나옵니다. (CT23AC R8 이상)',
                     style: TextStyle(color: dim)),
                 value: s.on,
                 onChanged: (v) async {
