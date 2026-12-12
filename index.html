@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <meta name="theme-color" content="#111214">
 <title>타이머 리모컨 (CT-4D / CT-6D / ZT-4D / ZT8AC)</title>
-<!-- A36 2026-12-12: 복싱 종을 본체 부저처럼 횟수대로 또렷하게 (0.3초 간격, 다음 종이 칠 때 앞 종소리를 줄임).
+<!-- A37 2026-12-12: 휴대폰 파일 '한 번 / 횟수만큼' - 3초 이하만 반복(0.2초 간격, 앞뒤 무음 자름, 최대 10초), 새 소리가 오면 앞 파일 멈춤.
+     A36 2026-12-12: 복싱 종을 본체 부저처럼 횟수대로 또렷하게 (0.3초 간격, 다음 종이 칠 때 앞 종소리를 줄임).
      A35 2026-12-12: 본체 부저 끄기를 끌 때 FC(본체 부저 바로 켬)를 보냄 (CT23AC R11~).
      A34 2026-12-12: 축하 팡파르 앞에 원본 도입 마지막 1초(스네어 몰아치기) 추가 (snd/fanfare_party3.mp3, 13.3초).
      A33 2026-12-12: 축하 팡파르 재배치 - 도입 없이 본곡부터 (snd/fanfare_party2.mp3, 12.3초).
@@ -271,7 +272,7 @@ body.lz #bTime{grid-column:auto}
   <div class="row"><button id="mNo">취소</button><button id="mYes" class="ok">확인</button></div>
 </div></div>
 
-<p class="note">버튼은 IR 리모컨과 같은 동작을 합니다. 화면은 시계 본체에서 받은 그대로 표시됩니다.<br><span id="models"></span>(앱 A36)</p>
+<p class="note">버튼은 IR 리모컨과 같은 동작을 합니다. 화면은 시계 본체에서 받은 그대로 표시됩니다.<br><span id="models"></span>(앱 A37)</p>
 
 <script>
 {
@@ -786,7 +787,11 @@ const SND_ASSET={bell:'snd/boxing_bell.mp3',fanfare:'snd/fanfare_party3.mp3'},BE
 const Snd=(()=>{
   const ls=(k,d)=>{try{const v=localStorage.getItem(k);return v===null?d:v;}catch(e){return d;}};
   const lset=(k,v)=>{try{localStorage.setItem(k,v);}catch(e){}};
-  let ctx=null;const cache={},userBuf={},assetBuf={};
+  let ctx=null;const cache={},userBuf={},assetBuf={},fileSrc=[];
+  const REP_MAX=3,REP_GAP=0.2,REP_TOTAL=10;          /* A37: 3초 이하만 반복, 0.2초 간격, 최대 10초 */
+  function trimSil(b){const x=b.getChannelData(0),n=x.length;let m=0;for(let i=0;i<n;i+=4)m=Math.max(m,Math.abs(x[i]));
+    const th=Math.max(0.002,m*0.03);let s=0,e=n-1;while(s<n&&Math.abs(x[s])<th)s++;while(e>s&&Math.abs(x[e])<th)e--;
+    if(e<=s)return[0,b.duration];return[Math.max(0,s/b.sampleRate-0.005),Math.min(b.duration,(e-s)/b.sampleRate+0.01)];}
   async function asset(kind){if(kind in assetBuf)return assetBuf[kind];const a=ac();if(!a)return null;
     try{const r=await fetch(SND_ASSET[kind]);if(!r.ok)throw 0;assetBuf[kind]=await a.decodeAudioData(await r.arrayBuffer());}catch(e){assetBuf[kind]=null;}
     return assetBuf[kind];}
@@ -823,12 +828,21 @@ const Snd=(()=>{
     async pick(code){return new Promise(ok=>{const i=document.createElement('input');i.type='file';i.accept='audio/*';
       i.onchange=async()=>{const f=i.files&&i.files[0];if(!f){ok(false);return;}const ab=await f.arrayBuffer();await dbPut('u'+code,ab);delete userBuf[code];
         lset('sndn_'+code,f.name);S.setChoice(code,'file');ok(true);};i.click();});},
+    rep(code){return ls('sndr_'+code,'0')==='1';}, setRep(code,v){lset('sndr_'+code,v?'1':'0');},
+    stopFile(){fileSrc.forEach(s=>{try{s.stop();}catch(e){}});fileSrc.length=0;},
     async play(code,n,force){const c=force||S.choice(code);if(c==='off')return;const a=ac();if(!a)return;let buf=null;
+      S.stopFile();                                   /* A37: 새 소리가 오면 앞 파일(반복) 멈춤 */
       if(c==='bell'||c==='fanfare'){const ab=await asset(c);if(ab){const k=c==='bell'?Math.max(1,Math.min(9,n||1)):1,t0=a.currentTime+0.01;
         for(let i=0;i<k;i++){const s=a.createBufferSource(),g=a.createGain(),ts=t0+i*BELL_GAP;s.buffer=ab;s.connect(g);g.connect(a.destination);
           if(i<k-1){const tn=ts+BELL_GAP;g.gain.setValueAtTime(1,tn-0.03);g.gain.linearRampToValueAtTime(BELL_DUCK,tn);}   /* 다음 종이 또렷하게 */
           s.start(ts);}return;}}
-      if(c==='file'){if(!userBuf[code]){const ab=await dbGet('u'+code).catch(()=>null);if(ab){try{userBuf[code]=await a.decodeAudioData(ab.slice(0));}catch(e){}}}buf=userBuf[code]||null;}
+      if(c==='file'){if(!userBuf[code]){const ab=await dbGet('u'+code).catch(()=>null);if(ab){try{userBuf[code]=await a.decodeAudioData(ab.slice(0));}catch(e){}}}buf=userBuf[code]||null;
+        if(buf){const [o,d]=trimSil(buf),k=(S.rep(code)&&n>1&&d<=REP_MAX)?Math.min(9,n):1,t0=a.currentTime+0.01;
+          for(let i=0;i<k;i++){const ts=t0+i*(d+REP_GAP);if(i&&ts>=t0+REP_TOTAL)break;
+            const s=a.createBufferSource();s.buffer=buf;s.connect(a.destination);
+            if(k>1){s.start(ts,o,d);s.stop(Math.min(ts+d,t0+REP_TOTAL));}else s.start(ts,o);
+            fileSrc.push(s);}
+          return;}}
       if(!buf){const kind=(c==='file')?'body':(c==='fanfare'?'melody':c),key=kind+'_'+code+'_'+n;
         if(!cache[key]){const d=synth(kind,code,n);const b=a.createBuffer(1,d.length,SR);b.getChannelData(0).set(d);cache[key]=b;}buf=cache[key];}
       const src=a.createBufferSource();src.buffer=buf;src.connect(a.destination);src.start();},
@@ -843,7 +857,8 @@ function sndPage(){
   if(!pg){pg=document.createElement('div');pg.id='sndPage';document.body.appendChild(pg);}
   const row=k=>{const c=Snd.choice(k[0]),fn=Snd.fileName(k[0]);
     return `<div class="sr"><div class="sh"><b>${k[1]}</b><button class="sp" data-p="${k[0]}" ${c==='off'?'disabled':''}>▶ 듣기</button></div>
-    <div class="sd">${k[2]}</div><div class="sc">${SND_CHOICES.map(([v,l])=>`<button data-c="${k[0]}" data-v="${v}" class="${c===v?'sel':''}">${v==='file'&&c==='file'&&fn?fn:l}</button>`).join('')}</div></div>`;};
+    <div class="sd">${k[2]}</div><div class="sc">${SND_CHOICES.map(([v,l])=>`<button data-c="${k[0]}" data-v="${v}" class="${c===v?'sel':''}">${v==='file'&&c==='file'&&fn?fn:l}</button>`).join('')}</div>${
+    (c==='file'&&fn&&![1,13,14].includes(k[0]))?`<div class="sc" style="align-items:center;margin-top:6px"><span class="sd" style="margin:0 4px 0 0">파일 재생:</span><button data-r="${k[0]}" data-rv="0" class="${Snd.rep(k[0])?'':'sel'}">한 번</button><button data-r="${k[0]}" data-rv="1" class="${Snd.rep(k[0])?'sel':''}">횟수만큼</button></div><div class="sd">3초 이하 파일만 반복 (0.2초 간격, 최대 10초). 다음 소리가 오면 멈춥니다.</div>`:''}</div>`;};
   pg.innerHTML=`<div class="top"><b>부저 소리 (휴대폰)</b><button id="sndX">✕</button></div>
    <label class="sw"><input type="checkbox" id="sndOn" ${Snd.on?'checked':''}> 휴대폰으로 부저 소리 내기</label>
    <label class="sw" id="sndQw" style="margin-top:8px;${Snd.on?'':'opacity:.45'}"><input type="checkbox" id="sndQ" ${Snd.quiet?'checked':''} ${Snd.on?'':'disabled'}> 본체 부저 끄기 (블루투스 스피커로만)</label>
@@ -854,7 +869,8 @@ function sndPage(){
   pg.querySelector('#sndX').onclick=()=>{pg.style.display='none';};
   pg.querySelector('#sndOn').onchange=e=>{Snd.setOn(e.target.checked);if(e.target.checked)Snd.unlock();pingNow();sndPage();};
   pg.querySelector('#sndQ').onchange=e=>{Snd.setQuiet(e.target.checked);pingNow();};
-  pg.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{const c=+b.dataset.p;Snd.play(c,c===4?2:1);});
+  pg.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{const c=+b.dataset.p;Snd.play(c,c===4?2:((Snd.choice(c)==='file'&&Snd.rep(c))?3:1));}   /* A37: 반복이면 3번 들려줌 */);
+  pg.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{Snd.setRep(+b.dataset.r,b.dataset.rv==='1');sndPage();});
   pg.querySelectorAll('[data-c]').forEach(b=>b.onclick=async()=>{const code=+b.dataset.c,v=b.dataset.v;
     if(v==='file'){await Snd.pick(code);}else Snd.setChoice(code,v);sndPage();});
 }
