@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <meta name="theme-color" content="#111214">
 <title>타이머 리모컨 (CT-4D / CT-6D / ZT-4D / ZT8AC)</title>
-<!-- A34 2026-12-12: 축하 팡파르 앞에 원본 도입 마지막 1초(스네어 몰아치기) 추가 (snd/fanfare_party3.mp3, 13.3초).
+<!-- A35 2026-12-12: 본체 부저 끄기를 끌 때 FC(본체 부저 바로 켬)를 보냄 (CT23AC R11~).
+     A34 2026-12-12: 축하 팡파르 앞에 원본 도입 마지막 1초(스네어 몰아치기) 추가 (snd/fanfare_party3.mp3, 13.3초).
      A33 2026-12-12: 축하 팡파르 재배치 - 도입 없이 본곡부터 (snd/fanfare_party2.mp3, 12.3초).
      A32 2026-12-12: 축하 팡파르를 흥겨운 곡으로 바꿈 (snd/fanfare_party.mp3, 자체 작곡 14.7초, 150 BPM).
      A31 2026-12-12: 종소리 = 실제 복싱 벨 녹음(snd/boxing_bell.mp3), '축하 팡파르(길게)' 추가(snd/fanfare_long.mp3, 자체 작곡 13.7초).
@@ -269,7 +270,7 @@ body.lz #bTime{grid-column:auto}
   <div class="row"><button id="mNo">취소</button><button id="mYes" class="ok">확인</button></div>
 </div></div>
 
-<p class="note">버튼은 IR 리모컨과 같은 동작을 합니다. 화면은 시계 본체에서 받은 그대로 표시됩니다.<br><span id="models"></span>(앱 A34)</p>
+<p class="note">버튼은 IR 리모컨과 같은 동작을 합니다. 화면은 시계 본체에서 받은 그대로 표시됩니다.<br><span id="models"></span>(앱 A35)</p>
 
 <script>
 {
@@ -426,7 +427,7 @@ async function sendBytes(arr){
 const key=k=>sendBytes([0xAA,0x0C,k,(0x0C+k)&255]);
 /* A29: 핑 FE = 보통, FD = 화면 + 본체 부저 10초 끔 (앱이 4초마다 보내므로 연결이 끊기면 10초 뒤 본체 소리가 돌아옴) */
 function pingCode(){return (typeof Snd!=='undefined'&&Snd.on&&Snd.quiet)?0xFD:0xFE;}
-function pingNow(){try{if(rxc)key(pingCode());}catch(e){}}
+function pingNow(){try{if(rxc)key(pingCode()===0xFD?0xFD:0xFC);}catch(e){}}   /* A35: 끌 때 FC = 본체 부저 바로 켬 */
 
 /* A9 버튼: 보통은 누를 때 1번.
  *  ▲▼◀▶ ＋－ SU SD 는 누르고 있으면 0.4초 뒤부터 0.15초마다 반복.
@@ -843,7 +844,7 @@ function sndPage(){
   pg.innerHTML=`<div class="top"><b>부저 소리 (휴대폰)</b><button id="sndX">✕</button></div>
    <label class="sw"><input type="checkbox" id="sndOn" ${Snd.on?'checked':''}> 휴대폰으로 부저 소리 내기</label>
    <label class="sw" id="sndQw" style="margin-top:8px;${Snd.on?'':'opacity:.45'}"><input type="checkbox" id="sndQ" ${Snd.quiet?'checked':''} ${Snd.on?'':'disabled'}> 본체 부저 끄기 (블루투스 스피커로만)</label>
-   <p class="sd">켜면 타이머 본체 부저는 울리지 않고 휴대폰(블루투스 스피커)에서만 소리가 납니다. 앱이 연결돼 있는 동안만 적용되며, 연결이 끊기거나 앱을 닫으면 약 10초 뒤 본체 부저가 다시 울립니다 (CT23AC R10 이상).</p>
+   <p class="sd">켜면 타이머 본체 부저는 울리지 않고 휴대폰(블루투스 스피커)에서만 소리가 납니다. 앱이 연결돼 있는 동안만 적용되며, 연결이 끊기거나 앱을 닫으면 약 10초 뒤 본체 부저가 다시 울립니다 (CT23AC R11 이상).</p>
    <p class="sd">타이머 부저가 울릴 때 휴대폰에서도 소리를 냅니다. 블루투스 스피커에 연결돼 있으면 스피커로 나옵니다 (CT23AC R8 이상). 소리 크기는 미디어 볼륨을 따르며, 블루투스 스피커는 0.1~0.3초 늦게 날 수 있습니다. 웹앱은 화면을 켜 두어야 소리가 납니다.</p>
    ${SND_KINDS.map(row).join('')}`;
   pg.style.display='block';
