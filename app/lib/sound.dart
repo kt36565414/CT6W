@@ -367,7 +367,7 @@ class _SoundPageState extends State<SoundPage> {
               ),
               SwitchListTile(
                 title: const Text('본체 부저 끄기 (블루투스 스피커로만)', style: TextStyle(fontWeight: FontWeight.w600)),
-                subtitle: const Text('켜면 타이머 본체 부저는 울리지 않고 휴대폰(블루투스 스피커)에서만 소리가 납니다. 앱이 연결돼 있는 동안만 적용되며, 연결이 끊기면 약 10초 뒤 본체 부저가 다시 울립니다. (CT23AC R10 이상)',
+                subtitle: const Text('켜면 타이머 본체 부저는 울리지 않고 휴대폰(블루투스 스피커)에서만 소리가 납니다. 앱이 연결돼 있는 동안만 적용되며, 연결이 끊기면 약 10초 뒤 본체 부저가 다시 울립니다. (CT23AC R11 이상)',
                     style: TextStyle(color: dim)),
                 value: s.on && s.quiet,
                 onChanged: s.on
