@@ -144,7 +144,7 @@ class Snd {
       path = _userPath(code);
     } else {
       final kind = c == 'file' ? 'body' : (c == 'fanfare' ? 'melody' : c);
-      path = '$_dir/gen2_${kind}_${code}_$n.wav';
+      path = '$_dir/gen3_${kind}_${code}_$n.wav';
       final f = File(path);
       if (!f.existsSync()) {
         Float32List? s;
@@ -231,15 +231,21 @@ class Snd {
       }
       final p = _bellPcm;
       if (p == null) return null;
-      final gap = (0.4 * _sr).round();
+      final gap = (0.3 * _sr).round();          // F34: 본체 부저처럼 횟수대로 (0.3초 간격)
+      final duck = (0.03 * _sr).round();
       final out = Float32List(gap * (n - 1) + p.length);
       for (var s = 0; s < n; s++) {
         final st = s * gap;
+        final last = s == n - 1;
         for (var i = 0; i < p.length; i++) {
-          out[st + i] += p[i];
+          var g = 1.0;
+          if (!last && i >= gap - duck) {           // 다음 종을 칠 때 앞 종소리를 20%로 줄여 또렷하게
+            g = i >= gap ? 0.2 : 1.0 - 0.8 * (i - (gap - duck)) / duck;
+          }
+          out[st + i] += p[i] * g;
         }
       }
-      final g = n > 1 ? 0.75 : 1.0;             // 겹칠 때 찌그러지지 않게
+      final g = n > 1 ? 0.85 : 1.0;             // 겹칠 때 찌그러지지 않게
       for (var i = 0; i < out.length; i++) {
         out[i] = math.max(-1.0, math.min(1.0, out[i] * g));
       }
