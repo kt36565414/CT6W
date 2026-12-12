@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <meta name="theme-color" content="#111214">
 <title>타이머 리모컨 (CT-4D / CT-6D / ZT-4D / ZT8AC)</title>
-<!-- A35 2026-12-12: 본체 부저 끄기를 끌 때 FC(본체 부저 바로 켬)를 보냄 (CT23AC R11~).
+<!-- A36 2026-12-12: 복싱 종을 본체 부저처럼 횟수대로 또렷하게 (0.3초 간격, 다음 종이 칠 때 앞 종소리를 줄임).
+     A35 2026-12-12: 본체 부저 끄기를 끌 때 FC(본체 부저 바로 켬)를 보냄 (CT23AC R11~).
      A34 2026-12-12: 축하 팡파르 앞에 원본 도입 마지막 1초(스네어 몰아치기) 추가 (snd/fanfare_party3.mp3, 13.3초).
      A33 2026-12-12: 축하 팡파르 재배치 - 도입 없이 본곡부터 (snd/fanfare_party2.mp3, 12.3초).
      A32 2026-12-12: 축하 팡파르를 흥겨운 곡으로 바꿈 (snd/fanfare_party.mp3, 자체 작곡 14.7초, 150 BPM).
@@ -270,7 +271,7 @@ body.lz #bTime{grid-column:auto}
   <div class="row"><button id="mNo">취소</button><button id="mYes" class="ok">확인</button></div>
 </div></div>
 
-<p class="note">버튼은 IR 리모컨과 같은 동작을 합니다. 화면은 시계 본체에서 받은 그대로 표시됩니다.<br><span id="models"></span>(앱 A35)</p>
+<p class="note">버튼은 IR 리모컨과 같은 동작을 합니다. 화면은 시계 본체에서 받은 그대로 표시됩니다.<br><span id="models"></span>(앱 A36)</p>
 
 <script>
 {
@@ -781,7 +782,7 @@ const SND_KINDS=[
   [1,'버튼음','버튼을 누를 때 (블루투스 스피커는 늦게 날 수 있음)','off']];
 const SND_CHOICES=[['body','본체 소리'],['bell','복싱 종소리'],['melody','축하 멜로디 (짧게)'],['fanfare','축하 팡파르 (길게)'],['file','휴대폰 파일'],['off','끔']];
 /* A31: 녹음 소리 파일 (저장소 snd 폴더). 못 읽으면 앱이 만든 소리로 대신함 */
-const SND_ASSET={bell:'snd/boxing_bell.mp3',fanfare:'snd/fanfare_party3.mp3'},BELL_GAP=0.4;
+const SND_ASSET={bell:'snd/boxing_bell.mp3',fanfare:'snd/fanfare_party3.mp3'},BELL_GAP=0.3,BELL_DUCK=0.2;   /* A36: 종 간격 0.3초, 다음 종을 칠 때 앞 종은 20%로 */
 const Snd=(()=>{
   const ls=(k,d)=>{try{const v=localStorage.getItem(k);return v===null?d:v;}catch(e){return d;}};
   const lset=(k,v)=>{try{localStorage.setItem(k,v);}catch(e){}};
@@ -824,7 +825,9 @@ const Snd=(()=>{
         lset('sndn_'+code,f.name);S.setChoice(code,'file');ok(true);};i.click();});},
     async play(code,n,force){const c=force||S.choice(code);if(c==='off')return;const a=ac();if(!a)return;let buf=null;
       if(c==='bell'||c==='fanfare'){const ab=await asset(c);if(ab){const k=c==='bell'?Math.max(1,Math.min(9,n||1)):1,t0=a.currentTime+0.01;
-        for(let i=0;i<k;i++){const s=a.createBufferSource();s.buffer=ab;s.connect(a.destination);s.start(t0+i*BELL_GAP);}return;}}
+        for(let i=0;i<k;i++){const s=a.createBufferSource(),g=a.createGain(),ts=t0+i*BELL_GAP;s.buffer=ab;s.connect(g);g.connect(a.destination);
+          if(i<k-1){const tn=ts+BELL_GAP;g.gain.setValueAtTime(1,tn-0.03);g.gain.linearRampToValueAtTime(BELL_DUCK,tn);}   /* 다음 종이 또렷하게 */
+          s.start(ts);}return;}}
       if(c==='file'){if(!userBuf[code]){const ab=await dbGet('u'+code).catch(()=>null);if(ab){try{userBuf[code]=await a.decodeAudioData(ab.slice(0));}catch(e){}}}buf=userBuf[code]||null;}
       if(!buf){const kind=(c==='file')?'body':(c==='fanfare'?'melody':c),key=kind+'_'+code+'_'+n;
         if(!cache[key]){const d=synth(kind,code,n);const b=a.createBuffer(1,d.length,SR);b.getChannelData(0).set(d);cache[key]=b;}buf=cache[key];}
