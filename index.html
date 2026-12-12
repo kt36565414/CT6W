@@ -846,7 +846,9 @@ const Snd=(()=>{
       if(!buf){const kind=(c==='file')?'body':(c==='fanfare'?'melody':c),key=kind+'_'+code+'_'+n;
         if(!cache[key]){const d=synth(kind,code,n);const b=a.createBuffer(1,d.length,SR);b.getChannelData(0).set(d);cache[key]=b;}buf=cache[key];}
       const src=a.createBufferSource();src.buffer=buf;src.connect(a.destination);src.start();},
-    onTimer(cn){if(S.on)S.play(cn>>4,cn&15);},
+    onTimer(cn){const c=cn>>4,n=cn&15,k=SND_KINDS.find(e=>e[0]===c),t=new Date();   /* A37: 받은 신호 확인용 */
+      S.last=`${t.toTimeString().slice(0,8)}  ${k?k[1]:'종류 '+c}  ${n}회${S.on?'':'  (휴대폰 소리 꺼짐)'}`;const el=document.getElementById('sndLast');if(el)el.textContent=S.last;
+      if(S.on)S.play(c,n);},
     unlock(){ac();}
   };
   document.addEventListener('pointerdown',()=>{if(S.on)S.unlock();},{once:false,passive:true});
@@ -860,6 +862,7 @@ function sndPage(){
     <div class="sd">${k[2]}</div><div class="sc">${SND_CHOICES.map(([v,l])=>`<button data-c="${k[0]}" data-v="${v}" class="${c===v?'sel':''}">${v==='file'&&c==='file'&&fn?fn:l}</button>`).join('')}</div>${
     (c==='file'&&fn&&![1,13,14].includes(k[0]))?`<div class="sc" style="align-items:center;margin-top:6px"><span class="sd" style="margin:0 4px 0 0">파일 재생:</span><button data-r="${k[0]}" data-rv="0" class="${Snd.rep(k[0])?'':'sel'}">한 번</button><button data-r="${k[0]}" data-rv="1" class="${Snd.rep(k[0])?'sel':''}">횟수만큼</button></div><div class="sd">3초 이하 파일만 반복 (0.2초 간격, 최대 10초). 다음 소리가 오면 멈춥니다.</div>`:''}</div>`;};
   pg.innerHTML=`<div class="top"><b>부저 소리 (휴대폰)</b><button id="sndX">✕</button></div>
+   <p class="sd">타이머에서 받은 마지막 소리: <b id="sndLast">${Snd.last||'아직 받은 신호 없음'}</b></p>
    <label class="sw"><input type="checkbox" id="sndOn" ${Snd.on?'checked':''}> 휴대폰으로 부저 소리 내기</label>
    <label class="sw" id="sndQw" style="margin-top:8px;${Snd.on?'':'opacity:.45'}"><input type="checkbox" id="sndQ" ${Snd.quiet?'checked':''} ${Snd.on?'':'disabled'}> 본체 부저 끄기 (블루투스 스피커로만)</label>
    <p class="sd">켜면 타이머 본체 부저는 울리지 않고 휴대폰(블루투스 스피커)에서만 소리가 납니다. 앱이 연결돼 있는 동안만 적용되며, 연결이 끊기거나 앱을 닫으면 약 10초 뒤 본체 부저가 다시 울립니다 (CT23AC R11 이상).</p>

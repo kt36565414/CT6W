@@ -174,7 +174,14 @@ class Snd {
   }
 
   // 타이머에서 온 소리 (cn = 종류<<4 | 횟수)
+  // F35: 마지막으로 받은 타이머 소리 신호 (확인용, 설정 화면 맨 위에 보임)
+  final ValueNotifier<String> lastEvt = ValueNotifier('아직 받은 신호 없음');
   void onTimer(int cn) {
+    final c = cn >> 4, n = cn & 0x0F;
+    final k = kSndKinds.where((e) => e.code == c);
+    final t = DateTime.now();
+    lastEvt.value = '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}:${t.second.toString().padLeft(2, '0')}  '
+        '${k.isEmpty ? '종류 $c' : k.first.name}  $n회${on ? '' : '  (휴대폰 소리 꺼짐)'}';
     if (!on) return;
     play(cn >> 4, cn & 0x0F);
   }
@@ -419,6 +426,13 @@ class _SoundPageState extends State<SoundPage> {
       body: !_ready
           ? const Center(child: CircularProgressIndicator())
           : ListView(padding: const EdgeInsets.fromLTRB(12, 4, 12, 32), children: [
+              ValueListenableBuilder<String>(
+                valueListenable: s.lastEvt,
+                builder: (_, v, __) => Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+                  child: Text('타이머에서 받은 마지막 소리: $v', style: const TextStyle(color: dim, fontSize: 13)),
+                ),
+              ),
               SwitchListTile(
                 title: const Text('휴대폰으로 부저 소리 내기', style: TextStyle(fontWeight: FontWeight.w600)),
                 subtitle: const Text('타이머 부저가 울릴 때 휴대폰에서도 소리를 냅니다. 블루투스 스피커에 연결돼 있으면 스피커로 나옵니다. (CT23AC R8 이상)',
