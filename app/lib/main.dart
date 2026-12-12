@@ -1,5 +1,7 @@
+// F27 (2026-12-12): 부저 소리 설정에 '본체 부저 끄기' (핑 0xFD, CT23AC R10~).
 // F26 (2026-12-12): 부저 소리를 휴대폰으로 (AA 12 01 cn sum, CT23AC R8~). 리모컨 설정 -> 부저 소리 (휴대폰)
 //   종류마다 본체 소리 / 종소리 / 축하 멜로디 / 휴대폰 파일 / 끔. 블루투스 스피커로도 나옴 (lib/sound.dart)
+// F28 (2026-12-12): 모드(F1~F12, F0, 시계) 버튼도 '화면 위로 띄우기' (끌어서 이동, ✕ 로 닫기).
 // F25 (2026-12-11): 기타 기능을 화면 위 떠 있는 창으로 열기 (끌어서 위치 이동, ✕ 로 닫기)
 // F24 (2026-12-11): ZCT8R R14 오른쪽 콜론만 켜지는 화면 (바이트 6 bit1)
 // F23 (2026-12-10): CT23AC LA3 버튼 추가 (IR 0x05). CT23AC 는 LAP1/LAP2/LAP3 대신 LA1/LA2/LA3 로 표시
@@ -67,7 +69,7 @@ const kNus = '6e400001-b5a3-f393-e0a9-e50e24dcca9e';
 const kRx = '6e400002-b5a3-f393-e0a9-e50e24dcca9e'; // 휴대폰 -> 시계 (쓰기)
 const kTx = '6e400003-b5a3-f393-e0a9-e50e24dcca9e'; // 시계 -> 휴대폰 (알림)
 const kPrefixes = ['CT4D', 'CT6D', 'CT6W', 'CT15R', 'ZT4D', 'ZT8D', 'ZH4D', 'ZH4W', 'ZH4R', 'ZC6D', 'SK6R', 'SK6W', 'ZC8R', 'CT23', 'BTRM'];
-const kAppVersion = 'F26';
+const kAppVersion = 'F28';
 const kRepeat = {'up', 'down', 'left', 'right', 'plus', 'minus', 'su', 'sd'};
 const kPreset = {'F5', 'F6', 'F7', 'F8', 'F9'};
 
@@ -322,9 +324,10 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     Snd.i.load(); // F26 부저 소리 설정
+    Snd.i.onPingChange = () { if (_connected) _key(Snd.i.pingCode); }; // F27
     WidgetsBinding.instance.addObserver(this);
     _ping = Timer.periodic(const Duration(seconds: 4), (_) {
-      if (_connected) _key(0xFE); // 핑: LD6 유지 + 화면 다시 보내기
+      if (_connected) _key(Snd.i.pingCode); // 핑: LD6 유지 + 화면 다시 보내기 (F27: FD = 본체 부저 끔)
     });
     _tick = Timer.periodic(const Duration(milliseconds: 500), (_) {
       if (mounted) setState(() {}); // 신호 끊김 표시 갱신
@@ -354,6 +357,7 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
 
   @override
   void dispose() {
+    Snd.i.onPingChange = null; // F27
     WidgetsBinding.instance.removeObserver(this);
     _ping?.cancel();
     _tick?.cancel();
@@ -523,7 +527,7 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
     _setStatus('연결됨 · ${_label()}', Link.connected);
     WakelockPlus.enable();
     await _send(_pkt(0x11, [])); // F18: 모델 묻기 (B16 이상만 대답)
-    _key(0xFE); // 핑: 시계가 지금 화면을 바로 보냄
+    _key(Snd.i.pingCode); // 핑: 시계가 지금 화면을 바로 보냄 (F27: FD = 본체 부저 끔)
   }
 
   void _useProf(Prof p) {
@@ -1121,6 +1125,7 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
           ),
         ),
         if (_etcPop && _p.lz) _etcFloat(on),
+        if (_modePop && _p.lz) _modeFloat(on),
         ]),
       ),
     );
@@ -1307,15 +1312,8 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
             _btn('0', 'n0', enabled: on),
           ]),
         ]),
-        _title('모드'),
-        _grid(5, [
-          ..._only([
-            ('F1', cRed), ('F2', cBlue), ('F3', cYellow), ('F4', cWhite), ('F5', cGreen),
-            ('F6', cGreen), ('F7', cGreen), ('F8', cGreen), ('F9', cGreen), ('F10', cWhite),
-            ('F11', cYellow), ('F12', cWhite), ('F0', cKey),
-          ].map((m) => (m.$1, _mode(m.$1, m.$1, m.$2)))),
-          _mode('시계', 'clk', cPurple),
-        ]),
+        _modeHead(),
+        if (!_modePop) _modeGrid(on),
         const SizedBox(height: 12),
         Container(
           padding: const EdgeInsets.fromLTRB(10, 4, 10, 12),
@@ -1329,6 +1327,91 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
         Text('버튼은 IR 리모컨과 같은 동작을 합니다. 화면은 시계 본체에서 받은 그대로 표시됩니다.\n${_p.models}(앱 $kAppVersion)',
             style: const TextStyle(fontSize: 13, color: cDim)),
       ];
+
+  // F28: 모드 버튼 (본문 / 떠 있는 창 공용)
+  Widget _modeGrid(bool on) => _grid(5, [
+        ..._only([
+          ('F1', cRed), ('F2', cBlue), ('F3', cYellow), ('F4', cWhite), ('F5', cGreen),
+          ('F6', cGreen), ('F7', cGreen), ('F8', cGreen), ('F9', cGreen), ('F10', cWhite),
+          ('F11', cYellow), ('F12', cWhite), ('F0', cKey),
+        ].map((m) => (m.$1, _mode(m.$1, m.$1, m.$2)))),
+        _mode('시계', 'clk', cPurple),
+      ]);
+
+  // F28: 모드 제목 + "화면 위로 띄우기"
+  bool _modePop = false;
+  double _modeTop = 0;
+
+  Widget _modeHead() => Padding(
+        padding: const EdgeInsets.fromLTRB(2, 8, 0, 2),
+        child: Row(children: [
+          const Text('모드', style: TextStyle(fontSize: 14, color: cDim, fontWeight: FontWeight.w600)),
+          const Spacer(),
+          TextButton.icon(
+            onPressed: _modePop ? () => setState(() => _modePop = false) : _openMode,
+            icon: Icon(_modePop ? Icons.close : Icons.open_in_new, size: 18),
+            label: Text(_modePop ? '띄운 창 닫기' : '화면 위로 띄우기'),
+          ),
+        ]),
+      );
+
+  void _openMode() {
+    double top = 160;
+    final fb = _faceKey.currentContext?.findRenderObject() as RenderBox?;
+    if (fb != null && fb.hasSize) {
+      final y = fb.localToGlobal(Offset(0, fb.size.height)).dy - MediaQuery.of(context).padding.top;
+      top = y + 8;
+    }
+    final h = MediaQuery.of(context).size.height;
+    setState(() {
+      _modeTop = top.clamp(0.0, h * 0.6);
+      _modePop = true;
+    });
+  }
+
+  Widget _modeFloat(bool on) {
+    final h = MediaQuery.of(context).size.height;
+    return Positioned(
+      top: _modeTop,
+      left: 0,
+      right: 0,
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 520),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Material(
+              color: cPanel,
+              elevation: 12,
+              shadowColor: Colors.black,
+              borderRadius: BorderRadius.circular(14),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(10, 0, 10, 12),
+                child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onVerticalDragUpdate: (d) => setState(() => _modeTop = (_modeTop + d.delta.dy).clamp(0.0, h - 160)),
+                    child: Row(children: [
+                      const Icon(Icons.drag_indicator, color: cDim, size: 20),
+                      const SizedBox(width: 6),
+                      const Expanded(child: Padding(
+                          padding: EdgeInsets.symmetric(vertical: 12),
+                          child: Text('모드  (끌어서 이동)', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 15)))),
+                      IconButton(
+                          tooltip: '닫기',
+                          icon: const Icon(Icons.close),
+                          onPressed: () => setState(() => _modePop = false)),
+                    ]),
+                  ),
+                  _modeGrid(on),
+                ]),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 
   // F25: 기타 기능 제목 + "화면 위로 띄우기"
   Widget _etcHead() => Row(children: [

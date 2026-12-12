@@ -52,6 +52,11 @@ class Snd {
   static final Snd i = Snd._();
 
   bool on = false; // 휴대폰으로 소리 내기
+  bool quiet = false; // F27: 본체 부저 끄기 (블루투스 스피커로만)
+  void Function()? onPingChange; // F27: 설정이 바뀌면 바로 핑 보내기 (main.dart)
+
+  /// F27: 핑 FE = 보통, FD = 화면 + 본체 부저 10초 끔 (4초마다 보내므로 끊기면 10초 뒤 본체 소리 복귀)
+  int get pingCode => (on && quiet) ? 0xFD : 0xFE;
   final Map<int, String> choice = {};
   final Map<int, String> fileName = {}; // 화면에 보일 원래 파일 이름
   final List<AudioPlayer> _pl = List.generate(3, (_) => AudioPlayer());
@@ -65,6 +70,7 @@ class Snd {
     if (_loaded) return;
     final p = await SharedPreferences.getInstance();
     on = p.getBool('snd_on') ?? false;
+    quiet = p.getBool('snd_quiet') ?? false;
     for (final k in kSndKinds) {
       final c = p.getString('snd_${k.code}');
       if (c != null) choice[k.code] = c;
@@ -81,6 +87,13 @@ class Snd {
   Future<void> setOn(bool v) async {
     on = v;
     (await SharedPreferences.getInstance()).setBool('snd_on', v);
+    onPingChange?.call();
+  }
+
+  Future<void> setQuiet(bool v) async {
+    quiet = v;
+    (await SharedPreferences.getInstance()).setBool('snd_quiet', v);
+    onPingChange?.call();
   }
 
   Future<void> setChoice(int code, String c) async {
@@ -293,6 +306,18 @@ class _SoundPageState extends State<SoundPage> {
                   await s.setOn(v);
                   setState(() {});
                 },
+              ),
+              SwitchListTile(
+                title: const Text('본체 부저 끄기 (블루투스 스피커로만)', style: TextStyle(fontWeight: FontWeight.w600)),
+                subtitle: const Text('켜면 타이머 본체 부저는 울리지 않고 휴대폰(블루투스 스피커)에서만 소리가 납니다. 앱이 연결돼 있는 동안만 적용되며, 연결이 끊기면 약 10초 뒤 본체 부저가 다시 울립니다. (CT23AC R10 이상)',
+                    style: TextStyle(color: dim)),
+                value: s.on && s.quiet,
+                onChanged: s.on
+                    ? (v) async {
+                        await s.setQuiet(v);
+                        setState(() {});
+                      }
+                    : null,
               ),
               const Padding(
                 padding: EdgeInsets.fromLTRB(16, 4, 16, 10),
