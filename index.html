@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <meta name="theme-color" content="#111214">
 <title>타이머 리모컨 (CT-4D / CT-6D / ZT-4D / ZT8AC)</title>
-<!-- A28 2026-12-12: 부저 소리를 휴대폰으로 (AA 12 01 cn sum, CT15R R34~). 리모컨 설정 5 = 부저 소리 (휴대폰) -->
+<!-- A28 2026-12-12: 부저 소리를 휴대폰으로 (AA 12 01 cn sum, CT23AC R8~). 리모컨 설정 5 = 부저 소리 (휴대폰) -->
 <!-- A27 2026-12-11: 기타 기능을 화면 위 떠 있는 창으로 열기 (제목을 끌어서 이동, ✕ 로 닫기) -->
 <!-- A26 2026-12-11: ZCT8R R14 오른쪽 콜론만 켜지는 화면 (바이트 6 bit1) -->
 <!-- A25 2026-12-10: CT23AC LA3 버튼 (IR 0x05), CT23AC 는 LA1/LA2/LA3 로 표시 -->
@@ -729,6 +729,7 @@ const SND_KINDS=[
   [11,'PAPS 단계','PAPS 단계가 바뀔 때','body'],
   [12,'PAPS 왕복','PAPS 한 번 왕복마다','body'],
   [10,'설정 확인','설정 저장 확인음','body'],
+  [15,'LAP 경고','LAP 기록이 가득 찼을 때','body'],
   [1,'버튼음','버튼을 누를 때 (블루투스 스피커는 늦게 날 수 있음)','off']];
 const SND_CHOICES=[['body','본체 소리'],['bell','종소리'],['melody','축하 멜로디'],['file','휴대폰 파일'],['off','끔']];
 const Snd=(()=>{
@@ -744,7 +745,7 @@ const Snd=(()=>{
     switch(code){case 1:return[[80,0]];case 2:return[[500,0]];case 3:return[[100,0]];case 4:return R(k,[1000,500]);
       case 5:case 6:return R(k,[100,100]);case 7:return R(3,[100,100]);case 8:return[[100,0]];case 9:return[[1000,0]];
       case 10:return[[100,100],[100,0]];case 11:return R(3,[100,200]);case 12:return[[100,0]];
-      case 13:return[[150,80],[150,80],[150,80],[600,0]];case 14:return[[600,0]];}return[[100,0]];}
+      case 13:{const o=[];for(let r=0;r<k;r++)o.push([100,100],[100,100],[1000,500]);return o;}case 15:return[[200,200],[200,0]];case 14:return[[600,0]];}return[[100,0]];}
   function synth(kind,code,n){
     if(kind==='bell'){const k=Math.max(1,Math.min(9,n||1)),f0=820,P=[[1,1,1.6],[2.76,.55,1.1],[5.4,.35,.7],[8.93,.22,.45],[1.5,.25,1.3]],gap=.45;
       const out=new Float32Array(Math.ceil((gap*(k-1)+2.4)*SR));
@@ -786,7 +787,7 @@ function sndPage(){
     <div class="sd">${k[2]}</div><div class="sc">${SND_CHOICES.map(([v,l])=>`<button data-c="${k[0]}" data-v="${v}" class="${c===v?'sel':''}">${v==='file'&&c==='file'&&fn?fn:l}</button>`).join('')}</div></div>`;};
   pg.innerHTML=`<div class="top"><b>부저 소리 (휴대폰)</b><button id="sndX">✕</button></div>
    <label class="sw"><input type="checkbox" id="sndOn" ${Snd.on?'checked':''}> 휴대폰으로 부저 소리 내기</label>
-   <p class="sd">타이머 부저가 울릴 때 휴대폰에서도 소리를 냅니다. 블루투스 스피커에 연결돼 있으면 스피커로 나옵니다 (CT15R R34 이상). 소리 크기는 미디어 볼륨을 따르며, 블루투스 스피커는 0.1~0.3초 늦게 날 수 있습니다. 웹앱은 화면을 켜 두어야 소리가 납니다.</p>
+   <p class="sd">타이머 부저가 울릴 때 휴대폰에서도 소리를 냅니다. 블루투스 스피커에 연결돼 있으면 스피커로 나옵니다 (CT23AC R8 이상). 소리 크기는 미디어 볼륨을 따르며, 블루투스 스피커는 0.1~0.3초 늦게 날 수 있습니다. 웹앱은 화면을 켜 두어야 소리가 납니다.</p>
    ${SND_KINDS.map(row).join('')}`;
   pg.style.display='block';
   pg.querySelector('#sndX').onclick=()=>{pg.style.display='none';};
