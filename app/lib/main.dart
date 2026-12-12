@@ -1,6 +1,7 @@
 // F27 (2026-12-12): 부저 소리 설정에 '본체 부저 끄기' (핑 0xFD, CT23AC R10~).
 // F26 (2026-12-12): 부저 소리를 휴대폰으로 (AA 12 01 cn sum, CT23AC R8~). 리모컨 설정 -> 부저 소리 (휴대폰)
 //   종류마다 본체 소리 / 종소리 / 축하 멜로디 / 휴대폰 파일 / 끔. 블루투스 스피커로도 나옴 (lib/sound.dart)
+// F35 (2026-12-12): 휴대폰 파일 '한 번 / 횟수만큼' (3초 이하만 반복, 0.2초 간격, 최대 10초, 새 소리 오면 멈춤).
 // F34 (2026-12-12): 복싱 종을 본체 부저처럼 횟수대로 또렷하게 (0.3초 간격).
 // F33 (2026-12-12): 본체 부저 끄기를 끌 때 FC 보냄 (CT23AC R11~).
 // F32 (2026-12-12): 축하 팡파르 앞에 도입 1초 추가 (assets/snd/fanfare_party3.mp3).
@@ -75,7 +76,7 @@ const kNus = '6e400001-b5a3-f393-e0a9-e50e24dcca9e';
 const kRx = '6e400002-b5a3-f393-e0a9-e50e24dcca9e'; // 휴대폰 -> 시계 (쓰기)
 const kTx = '6e400003-b5a3-f393-e0a9-e50e24dcca9e'; // 시계 -> 휴대폰 (알림)
 const kPrefixes = ['CT4D', 'CT6D', 'CT6W', 'CT15R', 'ZT4D', 'ZT8D', 'ZH4D', 'ZH4W', 'ZH4R', 'ZC6D', 'SK6R', 'SK6W', 'ZC8R', 'CT23', 'BTRM'];
-const kAppVersion = 'F34';
+const kAppVersion = 'F35';
 const kRepeat = {'up', 'down', 'left', 'right', 'plus', 'minus', 'su', 'sd'};
 const kPreset = {'F5', 'F6', 'F7', 'F8', 'F9'};
 

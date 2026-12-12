@@ -2,6 +2,7 @@
 //  - 타이머(CT23AC R8~)가 부저를 울릴 때 AA 12 01 cn sum 을 보냄 (cn = 종류<<4 | 횟수)
 //  - 종류마다: 본체 소리(기본) / 종소리 / 축하 멜로디 / 휴대폰 파일 / 끔
 //  - 휴대폰이 블루투스 스피커·이어폰에 연결돼 있으면 소리는 그쪽으로 나감
+import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
@@ -62,6 +63,14 @@ class Snd {
   final Map<int, String> choice = {};
   final Map<int, String> fileName = {}; // 화면에 보일 원래 파일 이름
   final List<AudioPlayer> _pl = List.generate(3, (_) => AudioPlayer());
+  // F35: 휴대폰 파일 전용 플레이어 + 반복 설정
+  final Map<int, bool> repeat = {};           // true = 횟수만큼 반복 (기본 한 번)
+  final AudioPlayer _fpl = AudioPlayer();
+  int _fileGen = 0;                           // 새 소리가 오면 바뀜 -> 앞 반복 멈춤
+  Timer? _fileCap;
+  static const int kRepMaxFileMs = 3000;      // 3초 이하 파일만 반복
+  static const int kRepTotalMs = 10000;       // 반복해도 최대 10초
+  static const int kRepGapMs = 200;           // 반복 사이 0.2초
   int _next = 0;
   String? _dir;
   bool _loaded = false;
@@ -76,6 +85,8 @@ class Snd {
     for (final k in kSndKinds) {
       final c = p.getString('snd_${k.code}');
       if (c != null) choice[k.code] = c;
+      final r = p.getBool('sndr_${k.code}');
+      if (r != null) repeat[k.code] = r;
       final f = p.getString('sndn_${k.code}');
       if (f != null) fileName[k.code] = f;
     }
@@ -101,6 +112,48 @@ class Snd {
   Future<void> setChoice(int code, String c) async {
     choice[code] = c;
     (await SharedPreferences.getInstance()).setString('snd_$code', c);
+  }
+
+  Future<void> setRepeat(int code, bool v) async {
+    repeat[code] = v;
+    (await SharedPreferences.getInstance()).setBool('sndr_$code', v);
+  }
+
+  // F35: 재생 중인 휴대폰 파일(반복 포함)을 멈춤
+  void _stopFile() {
+    _fileGen++;
+    _fileCap?.cancel();
+    _fileCap = null;
+    _fpl.stop().catchError((_) {});
+  }
+
+  // F35: 휴대폰 파일 재생. 3초 이하이고 "횟수만큼"이면 n 번 반복 (0.2초 간격, 최대 10초)
+  Future<void> _playFile(int code, int n, String path) async {
+    final gen = _fileGen;
+    try {
+      await _fpl.setReleaseMode(ReleaseMode.stop);
+      await _fpl.setSource(DeviceFileSource(path));
+      final d = await _fpl.getDuration();
+      final ms = d?.inMilliseconds ?? 0;
+      final k = ((repeat[code] ?? false) && n > 1 && ms > 0 && ms <= kRepMaxFileMs) ? n : 1;
+      if (k > 1) {
+        _fileCap = Timer(const Duration(milliseconds: kRepTotalMs), () {
+          if (gen == _fileGen) _stopFile();
+        });
+      }
+      final t0 = DateTime.now();
+      for (var i = 0; i < k; i++) {
+        if (gen != _fileGen) return;
+        if (i > 0 && DateTime.now().difference(t0).inMilliseconds >= kRepTotalMs) return;
+        final done = _fpl.onPlayerComplete.first;
+        await _fpl.seek(Duration.zero);
+        await _fpl.resume();
+        if (k == 1) return;
+        await done.timeout(Duration(milliseconds: ms + 1500), onTimeout: () {});
+        if (gen != _fileGen) return;
+        await Future.delayed(const Duration(milliseconds: kRepGapMs));
+      }
+    } catch (_) {}
   }
 
   String _userPath(int code) => '$_dir/user_$code.snd';
@@ -130,6 +183,11 @@ class Snd {
     await load();
     final c = force ?? choiceOf(code);
     if (c == 'off') return;
+    _stopFile();                                // F35: 새 소리가 오면 앞 파일 반복은 멈춤
+    if (c == 'file' && File(_userPath(code)).existsSync()) {
+      await _playFile(code, n, _userPath(code));
+      return;
+    }
     if (c == 'fanfare') {                       // F32: 흥겨운 축하 팡파르, 도입 1초 + 본곡 (자체 작곡, 13.3초)
       final pl = _pl[_next];
       _next = (_next + 1) % _pl.length;
@@ -405,7 +463,7 @@ class _SoundPageState extends State<SoundPage> {
             IconButton(
               tooltip: '들어 보기',
               icon: const Icon(Icons.play_circle_outline),
-              onPressed: c == 'off' ? null : () => s.play(k.code, k.code == 4 ? 2 : 1),
+              onPressed: c == 'off' ? null : () => s.play(k.code, k.code == 4 ? 2 : ((c == 'file' && (s.repeat[k.code] ?? false)) ? 3 : 1)),
             ),
           ]),
           Text(k.desc, style: const TextStyle(color: Color(0xFF8B9099), fontSize: 12.5)),
@@ -426,6 +484,24 @@ class _SoundPageState extends State<SoundPage> {
                 },
               ),
           ]),
+          if (c == 'file' && s.fileName[k.code] != null && k.code != 1 && k.code != 13 && k.code != 14) ...[
+            const SizedBox(height: 4),
+            Wrap(spacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
+              const Text('파일 재생:', style: TextStyle(fontSize: 13)),
+              ChoiceChip(
+                label: const Text('한 번'),
+                selected: !(s.repeat[k.code] ?? false),
+                onSelected: (_) async { await s.setRepeat(k.code, false); if (mounted) setState(() {}); },
+              ),
+              ChoiceChip(
+                label: const Text('횟수만큼'),
+                selected: s.repeat[k.code] ?? false,
+                onSelected: (_) async { await s.setRepeat(k.code, true); if (mounted) setState(() {}); },
+              ),
+            ]),
+            const Text('3초 이하 파일만 반복 (0.2초 간격, 최대 10초). 다음 소리가 오면 멈춥니다.',
+                style: TextStyle(color: Color(0xFF8B9099), fontSize: 12)),
+          ],
         ]),
       ),
     );
