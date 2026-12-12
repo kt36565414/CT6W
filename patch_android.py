@@ -51,3 +51,20 @@ if os.path.isdir(src):
     print(f"앱 아이콘 {n}개 파일 복사 완료")
 else:
     print("icon/res 폴더가 없어 기본 아이콘 사용")
+
+# F26: 릴리스 빌드의 lint 검사 끄기 (새 플러그인에서 lint 가 멈춰 빌드가 실패한 일 - Android APK #36)
+for g in ("android/app/build.gradle.kts", "android/app/build.gradle"):
+    if not os.path.exists(g):
+        continue
+    t = open(g, encoding="utf-8").read()
+    if "checkReleaseBuilds" not in t:
+        if g.endswith(".kts"):
+            blk = "\n    lint {\n        checkReleaseBuilds = false\n        abortOnError = false\n    }\n"
+        else:
+            blk = "\n    lint {\n        checkReleaseBuilds false\n        abortOnError false\n    }\n"
+        m = re.search(r"^android\s*\{", t, re.M)
+        if not m:
+            sys.exit(g + ": android { 블록을 찾지 못함")
+        t = t[: m.end()] + blk + t[m.end():]
+        open(g, "w", encoding="utf-8").write(t)
+        print(g + ": lint 검사 끔 (릴리스)")

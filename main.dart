@@ -1,3 +1,16 @@
+// F27 (2026-12-12): 부저 소리 설정에 '본체 부저 끄기' (핑 0xFD, CT23AC R10~).
+// F26 (2026-12-12): 부저 소리를 휴대폰으로 (AA 12 01 cn sum, CT23AC R8~). 리모컨 설정 -> 부저 소리 (휴대폰)
+//   종류마다 본체 소리 / 종소리 / 축하 멜로디 / 휴대폰 파일 / 끔. 블루투스 스피커로도 나옴 (lib/sound.dart)
+// F33 (2026-12-12): 본체 부저 끄기를 끌 때 FC 보냄 (CT23AC R11~).
+// F32 (2026-12-12): 축하 팡파르 앞에 도입 1초 추가 (assets/snd/fanfare_party3.mp3).
+// F31 (2026-12-12): 축하 팡파르 재배치 - 본곡부터 (assets/snd/fanfare_party2.mp3).
+// F30 (2026-12-12): 축하 팡파르를 흥겨운 곡으로 바꿈 (assets/snd/fanfare_party.mp3).
+// F29 (2026-12-12): 종소리 = 실제 복싱 벨 녹음, '축하 팡파르(길게)' 추가 (assets/snd).
+// F28 (2026-12-12): 모드(F1~F12, F0, 시계) 버튼도 '화면 위로 띄우기' (끌어서 이동, ✕ 로 닫기).
+// F25 (2026-12-11): 기타 기능을 화면 위 떠 있는 창으로 열기 (끌어서 위치 이동, ✕ 로 닫기)
+// F24 (2026-12-11): ZCT8R R14 오른쪽 콜론만 켜지는 화면 (바이트 6 bit1)
+// F23 (2026-12-10): CT23AC LA3 버튼 추가 (IR 0x05). CT23AC 는 LAP1/LAP2/LAP3 대신 LA1/LA2/LA3 로 표시
+// F22 (2026-12-10): CT23AC 4자리 (CT23-, 모델 11) 추가. CT15R 과 같은 기판·버튼 코드, 화면 b5 b4 : b3 b2
 // F21 (2026-12-09): 모든 제품에 새 배치 (시작/리셋 -> 설정판 -> 숫자 -> 모드 -> 기타 기능) 적용
 // F20 (2026-12-07): 맨 위 제목도 괄호 부분을 숨김 (예: 6자리타이머(CT-6D) -> 6자리타이머)
 // F19 (2026-12-07): 모델 고르기·타이머 고르기 목록에서 제목의 괄호 부분 (CT-6D) 등을 숨김 (구매자용)
@@ -55,11 +68,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:universal_ble/universal_ble.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
+import 'sound.dart';
+
 const kNus = '6e400001-b5a3-f393-e0a9-e50e24dcca9e';
 const kRx = '6e400002-b5a3-f393-e0a9-e50e24dcca9e'; // 휴대폰 -> 시계 (쓰기)
 const kTx = '6e400003-b5a3-f393-e0a9-e50e24dcca9e'; // 시계 -> 휴대폰 (알림)
-const kPrefixes = ['CT4D', 'CT6D', 'CT6W', 'CT15R', 'ZT4D', 'ZT8D', 'ZH4D', 'ZH4W', 'ZH4R', 'ZC6D', 'SK6R', 'SK6W', 'ZC8R', 'BTRM'];
-const kAppVersion = 'F21';
+const kPrefixes = ['CT4D', 'CT6D', 'CT6W', 'CT15R', 'ZT4D', 'ZT8D', 'ZH4D', 'ZH4W', 'ZH4R', 'ZC6D', 'SK6R', 'SK6W', 'ZC8R', 'CT23', 'BTRM'];
+const kAppVersion = 'F33';
 const kRepeat = {'up', 'down', 'left', 'right', 'plus', 'minus', 'su', 'sd'};
 const kPreset = {'F5', 'F6', 'F7', 'F8', 'F9'};
 
@@ -88,14 +103,14 @@ class Prof {
   bool get white => name == 'CT4D' || name == 'ZH4W' || name == 'SK6W'; // CT6W 흰색 LED (ZT3AC 는 RGB, 기본 빨강)
   Color get dig => white ? const Color(0xFFF4F6FA) : cLed;
   Color get digOff => white ? const Color(0xFF1C1D20) : cLedOff;
-  String get title => name == 'ZC8R' ? '6자리 대형타이머(ZCT8R)' : name == 'SK6R' ? '6자리타이머(9016R)' : name == 'SK6W' ? '6자리타이머(9016W)' : name == 'ZC6D' ? '6자리타이머(ZCT3R6)' : name == 'CT6D' ? '6자리타이머(CT-6D)' : name == 'ZT4D'
+  String get title => name == 'CT23' ? '4자리타이머(CT23AC)' : name == 'ZC8R' ? '6자리 대형타이머(ZCT8R)' : name == 'SK6R' ? '6자리타이머(9016R)' : name == 'SK6W' ? '6자리타이머(9016W)' : name == 'ZC6D' ? '6자리타이머(ZCT3R6)' : name == 'CT6D' ? '6자리타이머(CT-6D)' : name == 'ZT4D'
           ? '4자리타이머(ZT-4D)'
           : name == 'ZT8D'
               ? '4자리타이머(ZT8AC)'
               : name == 'ZH4W'
                   ? '4자리 양면시계(ZH65DW)'
                   : name == 'ZH4R' ? '4자리 양면시계(ZH65DR)' : '4자리타이머(CT-4D)';
-  String get models => name == 'ZC8R' ? 'ZCT8R 대형 ' : name == 'SK6R' ? 'SKOC-9016 · 9016R 빨강 ' : name == 'SK6W' ? 'SKOC-9016 · 9016W 흰색 ' : name == 'ZC6D' ? 'ZCT3R6 ' : name == 'CT6D'
+  String get models => name == 'CT23' ? 'CT23AC ' : name == 'ZC8R' ? 'ZCT8R 대형 ' : name == 'SK6R' ? 'SKOC-9016 · 9016R 빨강 ' : name == 'SK6W' ? 'SKOC-9016 · 9016W 흰색 ' : name == 'ZC6D' ? 'ZCT3R6 ' : name == 'CT6D'
       ? 'CT15R · CT23C · CT5C · CT5GL · FPCT5R 공용 '
       : name == 'ZT4D' ? 'ZT3AC · ZH65C 공용 ' : name == 'ZT8D' ? 'ZT8AC ' : name == 'ZH4W' ? 'ZH65DW · 흰색 ' : name == 'ZH4R' ? 'ZH65DR · 빨강 ' : '';
 }
@@ -116,7 +131,9 @@ final pSK6R = Prof('SK6R', 440.0, [8.0, 72.0, 166.0, 230.0, 324.0, 388.0], [1, 0
     [('PM', 3, 0x80), ('READY', 5, 0x80), ('반복', 1, 0x80), ('MUTE', 0, 0x80), ('BT', 4, 0x80)], pCT4D.keys, true);
 final pSK6W = Prof('SK6W', pSK6R.w, pSK6R.xs, pSK6R.order, pSK6R.seg, pSK6R.colons, pSK6R.leds, pCT4D.keys, true);
 // F17: ZCT8R = 9016 과 같은 바이트 (펌웨어가 9016 순서로 보냄)
-final pZC8R = Prof('ZC8R', pSK6R.w, pSK6R.xs, pSK6R.order, pSK6R.seg, pSK6R.colons, pSK6R.leds, pCT4D.keys, true);
+final pZC8R = Prof('ZC8R', pSK6R.w, pSK6R.xs, pSK6R.order, pSK6R.seg,
+    [(150.0, 40.0, 2, 0x80), (146.0, 76.0, 2, 0x80), (308.0, 40.0, 6, 0x02), (304.0, 76.0, 6, 0x02)], // F24: 오른쪽 = R14 바이트 6
+    pSK6R.leds, pCT4D.keys, true);
 
 // F11: ZH65DW 4자리 양면시계 (실제 출력 6바이트, 회전 전)
 const pZH4W = Prof('ZH4W', 300.0, [8.0, 72.0, 170.0, 234.0], [2, 3, 4, 5], [_zs, _zs, _zs, _zs],
@@ -175,6 +192,12 @@ const pZT8D = Prof('ZT8D', 300.0, [8.0, 72.0, 170.0, 234.0], [4, 5, 2, 3], [_c6,
   'su': 0x04, 'sd': 0x03, 'plus': 0x0E, 'minus': 0x0C, 'lap': 0x10, 'lap1': 0x23, 'lap2': 0x41, 'reca': 0x44, 'pwr': 0x13,
 }, true); // 시각 맞추기 = AA 09 (R93)
 
+// F22: CT23AC 4자리 (CT15R 기판: 숫자 b5 b4 : b3 b2, PM b5.7, 반복 b4.0, 콜론 b3.7, RTIM b2.0, READY b1.7, MUTE b0.0)
+final pCT23 = Prof('CT23', 300.0, [8.0, 72.0, 170.0, 234.0], [5, 4, 3, 2], [_tt, _uu, _tt, _uu],
+    [(150.0, 40.0, 3, 0x80), (146.0, 76.0, 3, 0x80)],
+    [('PM', 5, 0x80), ('READY', 1, 0x80), ('반복', 4, 0x01), ('MUTE', 0, 0x01), ('RTIM', 2, 0x01), ('BT', -1, 0)],
+    {...pCT6D.keys, 'F12': 0x52, 'lap1': 0x23, 'lap2': 0x41, 'lap3': 0x05}, true); // F12 숫자 게임, LA1/LA2/LA3
+
 // F13: ZCT3R6 (콜론 b3.7, PM b4.7, READY b1.7, 반복 b5.7, MUTE b0.7, RTIM b2.7)
 const pZC6D = Prof('ZC6D', 440.0, [8.0, 72.0, 166.0, 230.0, 324.0, 388.0], [5, 4, 3, 2, 1, 0], [_za, _zb, _za, _zb, _za, _zb],
     [(150.0, 40.0, 3, 0x80), (146.0, 76.0, 3, 0x80), (308.0, 40.0, 3, 0x80), (304.0, 76.0, 3, 0x80)],
@@ -191,13 +214,15 @@ const pZC6D = Prof('ZC6D', 440.0, [8.0, 72.0, 166.0, 230.0, 324.0, 388.0], [5, 4
 final List<(Prof, String)> kModels = [
   (pCT6D, 'CT15R 등 6자리'), (pCT4D, 'CT6W 4자리'), (pZT4D, 'ZT3AC · ZH65C'), (pZT8D, 'ZT8AC'),
   (pZH4W, 'ZH65DW 흰색'), (pZH4R, 'ZH65DR 빨강'), (pZC6D, 'ZCT3R6'), (pSK6R, '9016R 빨강'),
-  (pSK6W, '9016W 흰색'), (pZC8R, 'ZCT8R 대형'),
+  (pSK6W, '9016W 흰색'), (pZC8R, 'ZCT8R 대형'), (pCT23, 'CT23AC 4자리'),
 ]; // kModels[n-1] = 모델 n
 
 // F19: 목록에 보일 제목 - 괄호 (CT-6D) 등을 뺌
 String plainTitle(Prof p) => p.title.replaceAll(RegExp(r'\s*\(.*?\)'), '');
 
-Prof profOf(String? n) => (n ?? '').startsWith('ZC8R')
+Prof profOf(String? n) => (n ?? '').startsWith('CT23')
+    ? pCT23
+    : (n ?? '').startsWith('ZC8R')
     ? pZC8R
     : (n ?? '').startsWith('SK6W')
     ? pSK6W
@@ -303,9 +328,11 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
+    Snd.i.load(); // F26 부저 소리 설정
+    Snd.i.onPingChange = () { if (_connected) _key(Snd.i.pingCode == 0xFD ? 0xFD : 0xFC); }; // F33: 끌 때 FC = 본체 부저 바로 켬
     WidgetsBinding.instance.addObserver(this);
     _ping = Timer.periodic(const Duration(seconds: 4), (_) {
-      if (_connected) _key(0xFE); // 핑: LD6 유지 + 화면 다시 보내기
+      if (_connected) _key(Snd.i.pingCode); // 핑: LD6 유지 + 화면 다시 보내기 (F27: FD = 본체 부저 끔)
     });
     _tick = Timer.periodic(const Duration(milliseconds: 500), (_) {
       if (mounted) setState(() {}); // 신호 끊김 표시 갱신
@@ -315,6 +342,7 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
       if (!mounted) return;
       setState(() {
         if (v == 'CT6D' || v == 'CT15R') _p = pCT6D;
+        if (v == 'CT23') _p = pCT23;
         if (v == 'ZT4D') _p = pZT4D;
         if (v == 'ZT8D') _p = pZT8D;
         if (v == 'ZH4D' || v == 'ZH4W') _p = pZH4W;
@@ -334,6 +362,7 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
 
   @override
   void dispose() {
+    Snd.i.onPingChange = null; // F27
     WidgetsBinding.instance.removeObserver(this);
     _ping?.cancel();
     _tick?.cancel();
@@ -503,7 +532,7 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
     _setStatus('연결됨 · ${_label()}', Link.connected);
     WakelockPlus.enable();
     await _send(_pkt(0x11, [])); // F18: 모델 묻기 (B16 이상만 대답)
-    _key(0xFE); // 핑: 시계가 지금 화면을 바로 보냄
+    _key(Snd.i.pingCode); // 핑: 시계가 지금 화면을 바로 보냄 (F27: FD = 본체 부저 끔)
   }
 
   void _useProf(Prof p) {
@@ -633,7 +662,7 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
       if (_buf.length < 3) return;
       final len = _buf[2];
       final t = _buf[1];
-      if (!((t == 0x0D && len >= 1 && len <= 12) || (t == 0x0E && len >= 3 && len <= 40) || (t == 0x11 && len == 1))) {
+      if (!((t == 0x0D && len >= 1 && len <= 12) || (t == 0x0E && len >= 3 && len <= 40) || (t == 0x11 && len == 1) || (t == 0x12 && len == 1))) {
         _buf.removeAt(0);
         continue;
       }
@@ -642,6 +671,12 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
       var sum = 0;
       for (var i = 1; i < need - 1; i++) {
         sum = (sum + _buf[i]) & 0xFF;
+      }
+      if (sum == _buf[need - 1] && t == 0x12) {
+        final cn = _buf[3];
+        _buf.removeRange(0, need);
+        Snd.i.onTimer(cn); // F26: 타이머 부저 소리
+        continue;
       }
       if (sum == _buf[need - 1] && t == 0x11) {
         final m = _buf[3];
@@ -795,6 +830,12 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
                                 : 'ESP32 B16 이상에서 사용',
                     style: const TextStyle(color: cDim)),
                 onTap: () => Navigator.pop(c, 5)),
+            ListTile(
+                leading: const Icon(Icons.volume_up_outlined),
+                title: const Text('부저 소리 (휴대폰)'),
+                subtitle: Text(Snd.i.on ? '켜짐 · 종소리, 축하 멜로디, 휴대폰 파일' : '꺼짐 · 타이머 부저를 휴대폰·블루투스 스피커로',
+                    style: const TextStyle(color: cDim)),
+                onTap: () => Navigator.pop(c, 6)),
             SwitchListTile(
               secondary: const Icon(Icons.near_me),
               title: const Text('근처 오면 자동 연결'),
@@ -812,6 +853,11 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
       ),
     );
     if (what == null || !mounted) return;
+    if (what == 6) {
+      await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SoundPage()));
+      if (mounted) setState(() {});
+      return;
+    }
     if (what == 1) {
       if (_connected) await _disconnect();
       _start(pickAlways: true);
@@ -1023,7 +1069,8 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
     }
     return Scaffold(
       body: SafeArea(
-        child: Center(
+        child: Stack(children: [
+        Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 520),
             child: ListView(
@@ -1063,7 +1110,7 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
                 _fold('기타 기능', [
                   _grid(4, _only([
                     ('su', 'SU'), ('sd', 'SD'), ('plus', '＋'), ('minus', '－'),
-                    ('lap', 'LAP'), ('lap1', 'LAP1'), ('lap2', 'LAP2'), ('reca', 'RECA'),
+                    ('lap', 'LAP'), ('lap1', _la('1')), ('lap2', _la('2')), ('lap3', _la('3')), ('reca', 'RECA'),
                   ].map((b) => (b.$1, _btn(b.$2, b.$1, enabled: on))))),
                   const SizedBox(height: 8),
                   Row(children: [
@@ -1079,6 +1126,72 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
                 Text('버튼은 IR 리모컨과 같은 동작을 합니다. 화면은 시계 본체에서 받은 그대로 표시됩니다.\n${_p.models}(앱 $kAppVersion)',
                     style: const TextStyle(fontSize: 13, color: cDim)),
               ],
+            ),
+          ),
+        ),
+        if (_etcPop && _p.lz) _etcFloat(on),
+        if (_modePop && _p.lz) _modeFloat(on),
+        ]),
+      ),
+    );
+  }
+
+  // F25: 떠 있는 기타 기능 창
+  bool _etcPop = false;
+  double _etcTop = 0;
+  final GlobalKey _faceKey = GlobalKey();
+
+  void _openEtc() {
+    double top = 160;
+    final fb = _faceKey.currentContext?.findRenderObject() as RenderBox?;
+    if (fb != null && fb.hasSize) {
+      final y = fb.localToGlobal(Offset(0, fb.size.height)).dy - MediaQuery.of(context).padding.top;
+      top = y + 8;
+    }
+    final h = MediaQuery.of(context).size.height;
+    setState(() {
+      _etcTop = top.clamp(0.0, h * 0.6);
+      _etcPop = true;
+    });
+  }
+
+  Widget _etcFloat(bool on) {
+    final h = MediaQuery.of(context).size.height;
+    return Positioned(
+      top: _etcTop,
+      left: 0,
+      right: 0,
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 520),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Material(
+              color: cPanel,
+              elevation: 12,
+              shadowColor: Colors.black,
+              borderRadius: BorderRadius.circular(14),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(10, 0, 10, 12),
+                child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onVerticalDragUpdate: (d) => setState(() => _etcTop = (_etcTop + d.delta.dy).clamp(0.0, h - 160)),
+                    child: Row(children: [
+                      const Icon(Icons.drag_indicator, color: cDim, size: 20),
+                      const SizedBox(width: 6),
+                      const Expanded(child: Padding(
+                          padding: EdgeInsets.symmetric(vertical: 12),
+                          child: Text('기타 기능  (끌어서 이동)', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 15)))),
+                      IconButton(
+                          tooltip: '닫기',
+                          icon: const Icon(Icons.close),
+                          onPressed: () => setState(() => _etcPop = false)),
+                    ]),
+                  ),
+                  ..._etcKids(on),
+                ]),
+              ),
             ),
           ),
         ),
@@ -1188,7 +1301,7 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
   List<Widget> _bodyZ(bool on) => [
         _topBar(),
         const SizedBox(height: 10),
-        _face(),
+        KeyedSubtree(key: _faceKey, child: _face()),
         const SizedBox(height: 14),
         Row(children: [
           Expanded(flex: 14, child: _btn('시작 / 정지', 'ok', bg: cGo, h: 76, fs: 22, bold: true, enabled: on)),
@@ -1204,21 +1317,125 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
             _btn('0', 'n0', enabled: on),
           ]),
         ]),
-        _title('모드'),
-        _grid(5, [
-          ..._only([
-            ('F1', cRed), ('F2', cBlue), ('F3', cYellow), ('F4', cWhite), ('F5', cGreen),
-            ('F6', cGreen), ('F7', cGreen), ('F8', cGreen), ('F9', cGreen), ('F10', cWhite),
-            ('F11', cYellow), ('F12', cWhite), ('F0', cKey),
-          ].map((m) => (m.$1, _mode(m.$1, m.$1, m.$2)))),
-          _mode('시계', 'clk', cPurple),
-        ]),
+        _modeHead(),
+        if (!_modePop) _modeGrid(on),
         const SizedBox(height: 12),
-        _panel('기타 기능', [
-          if (_only([('su', _e), ('sd', _e), ('plus', _e), ('minus', _e), ('lap', _e), ('lap1', _e), ('lap2', _e), ('reca', _e)]).isNotEmpty) ...[
+        Container(
+          padding: const EdgeInsets.fromLTRB(10, 4, 10, 12),
+          decoration: BoxDecoration(color: cPanel, borderRadius: BorderRadius.circular(14)),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            _etcHead(),
+            if (!_etcPop) ...[const SizedBox(height: 4), ..._etcKids(on)],
+          ]),
+        ),
+        const SizedBox(height: 14),
+        Text('버튼은 IR 리모컨과 같은 동작을 합니다. 화면은 시계 본체에서 받은 그대로 표시됩니다.\n${_p.models}(앱 $kAppVersion)',
+            style: const TextStyle(fontSize: 13, color: cDim)),
+      ];
+
+  // F28: 모드 버튼 (본문 / 떠 있는 창 공용)
+  Widget _modeGrid(bool on) => _grid(5, [
+        ..._only([
+          ('F1', cRed), ('F2', cBlue), ('F3', cYellow), ('F4', cWhite), ('F5', cGreen),
+          ('F6', cGreen), ('F7', cGreen), ('F8', cGreen), ('F9', cGreen), ('F10', cWhite),
+          ('F11', cYellow), ('F12', cWhite), ('F0', cKey),
+        ].map((m) => (m.$1, _mode(m.$1, m.$1, m.$2)))),
+        _mode('시계', 'clk', cPurple),
+      ]);
+
+  // F28: 모드 제목 + "화면 위로 띄우기"
+  bool _modePop = false;
+  double _modeTop = 0;
+
+  Widget _modeHead() => Padding(
+        padding: const EdgeInsets.fromLTRB(2, 8, 0, 2),
+        child: Row(children: [
+          const Text('모드', style: TextStyle(fontSize: 14, color: cDim, fontWeight: FontWeight.w600)),
+          const Spacer(),
+          TextButton.icon(
+            onPressed: _modePop ? () => setState(() => _modePop = false) : _openMode,
+            icon: Icon(_modePop ? Icons.close : Icons.open_in_new, size: 18),
+            label: Text(_modePop ? '띄운 창 닫기' : '화면 위로 띄우기'),
+          ),
+        ]),
+      );
+
+  void _openMode() {
+    double top = 160;
+    final fb = _faceKey.currentContext?.findRenderObject() as RenderBox?;
+    if (fb != null && fb.hasSize) {
+      final y = fb.localToGlobal(Offset(0, fb.size.height)).dy - MediaQuery.of(context).padding.top;
+      top = y + 8;
+    }
+    final h = MediaQuery.of(context).size.height;
+    setState(() {
+      _modeTop = top.clamp(0.0, h * 0.6);
+      _modePop = true;
+    });
+  }
+
+  Widget _modeFloat(bool on) {
+    final h = MediaQuery.of(context).size.height;
+    return Positioned(
+      top: _modeTop,
+      left: 0,
+      right: 0,
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 520),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Material(
+              color: cPanel,
+              elevation: 12,
+              shadowColor: Colors.black,
+              borderRadius: BorderRadius.circular(14),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(10, 0, 10, 12),
+                child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onVerticalDragUpdate: (d) => setState(() => _modeTop = (_modeTop + d.delta.dy).clamp(0.0, h - 160)),
+                    child: Row(children: [
+                      const Icon(Icons.drag_indicator, color: cDim, size: 20),
+                      const SizedBox(width: 6),
+                      const Expanded(child: Padding(
+                          padding: EdgeInsets.symmetric(vertical: 12),
+                          child: Text('모드  (끌어서 이동)', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 15)))),
+                      IconButton(
+                          tooltip: '닫기',
+                          icon: const Icon(Icons.close),
+                          onPressed: () => setState(() => _modePop = false)),
+                    ]),
+                  ),
+                  _modeGrid(on),
+                ]),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  // F25: 기타 기능 제목 + "화면 위로 띄우기"
+  Widget _etcHead() => Row(children: [
+        const Padding(
+            padding: EdgeInsets.fromLTRB(4, 6, 0, 6),
+            child: Text('기타 기능', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 15))),
+        const Spacer(),
+        TextButton.icon(
+          onPressed: _etcPop ? () => setState(() => _etcPop = false) : _openEtc,
+          icon: Icon(_etcPop ? Icons.close : Icons.open_in_new, size: 18),
+          label: Text(_etcPop ? '띄운 창 닫기' : '화면 위로 띄우기'),
+        ),
+      ]);
+
+  List<Widget> _etcKids(bool on) => [
+          if (_only([('su', _e), ('sd', _e), ('plus', _e), ('minus', _e), ('lap', _e), ('lap1', _e), ('lap2', _e), ('lap3', _e), ('reca', _e)]).isNotEmpty) ...[
             _grid(4, _only([
               ('su', 'SU'), ('sd', 'SD'), ('plus', '＋'), ('minus', '－'),
-              ('lap', 'LAP'), ('lap1', 'LAP1'), ('lap2', 'LAP2'), ('reca', 'RECA'),
+              ('lap', 'LAP'), ('lap1', _la('1')), ('lap2', _la('2')), ('lap3', _la('3')), ('reca', 'RECA'),
             ].map((b) => (b.$1, _btn(b.$2, b.$1, enabled: on))))),
             const SizedBox(height: 8),
           ],
@@ -1231,10 +1448,6 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
             const SizedBox(height: 8),
             _raw('휴대폰 시각으로 시계 맞추기', _syncTime, enabled: on),
           ],
-        ]),
-        const SizedBox(height: 14),
-        Text('버튼은 IR 리모컨과 같은 동작을 합니다. 화면은 시계 본체에서 받은 그대로 표시됩니다.\n${_p.models}(앱 $kAppVersion)',
-            style: const TextStyle(fontSize: 13, color: cDim)),
       ];
 
   static const Widget _e = SizedBox();
@@ -1374,6 +1587,8 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
   }
 
   // 이 제품에 없는 버튼(코드 null)은 빼고 격자에 넣음
+  String _la(String n) => _p.name == 'CT23' ? 'LA$n' : 'LAP$n'; // F23: CT23AC 리모컨 표기
+
   List<Widget> _only(Iterable<(String, Widget)> items) =>
       [for (final (id, w) in items) if (_p.keys[id] != null) w];
 
@@ -1560,7 +1775,7 @@ class SegPainter extends CustomPainter {
     }
     final on = onP(cM), glow = glowP(cM);
     for (final (x, y, i, m) in p.colons) {
-      final lit = (f[i] & m) != 0;
+      final lit = i < f.length && (f[i] & m) != 0; // F24: 6바이트 프레임(R05)에도 안전
       if (lit) canvas.drawCircle(Offset(x, y), 6, glow);
       canvas.drawCircle(Offset(x, y), 6, lit ? on : off);
     }
