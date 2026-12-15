@@ -1,7 +1,9 @@
+// F36 (2026-12-15): Z25GR 4자리 숫자맞추기 게임타이머 (Z25G-, 모델 12, 펌웨어 V23). 게임 버튼(출발값·목표값·C·M·S, 길게),
+//   숫자 색 빨강/흰색/초록, 성공하면 팡파르 + 화면 금색 깜박임, 휴대폰 소리 기본 켬. 모델 고르기 목록은 모델 이름을 크게 표시.
 // F27 (2026-12-12): 부저 소리 설정에 '본체 부저 끄기' (핑 0xFD, CT23AC R10~).
 // F26 (2026-12-12): 부저 소리를 휴대폰으로 (AA 12 01 cn sum, CT23AC R8~). 리모컨 설정 -> 부저 소리 (휴대폰)
 //   종류마다 본체 소리 / 종소리 / 축하 멜로디 / 휴대폰 파일 / 끔. 블루투스 스피커로도 나옴 (lib/sound.dart)
-// F35 (2026-12-12): 휴대폰 파일 '한 번 / 횟수만큼' (3초 이하만 반복, 0.2초 간격, 최대 10초, 새 소리 오면 멈춤).
+// F35 (2026-12-12): 블루투스 스피커 깨어 있게(무음 계속 재생, 소리 앞부분 잘림 방지), 받은 소리 표시. 휴대폰 파일 '한 번 / 횟수만큼' (3초 이하만 반복, 0.2초 간격, 최대 10초, 새 소리 오면 멈춤).
 // F34 (2026-12-12): 복싱 종을 본체 부저처럼 횟수대로 또렷하게 (0.3초 간격).
 // F33 (2026-12-12): 본체 부저 끄기를 끌 때 FC 보냄 (CT23AC R11~).
 // F32 (2026-12-12): 축하 팡파르 앞에 도입 1초 추가 (assets/snd/fanfare_party3.mp3).
@@ -75,8 +77,8 @@ import 'sound.dart';
 const kNus = '6e400001-b5a3-f393-e0a9-e50e24dcca9e';
 const kRx = '6e400002-b5a3-f393-e0a9-e50e24dcca9e'; // 휴대폰 -> 시계 (쓰기)
 const kTx = '6e400003-b5a3-f393-e0a9-e50e24dcca9e'; // 시계 -> 휴대폰 (알림)
-const kPrefixes = ['CT4D', 'CT6D', 'CT6W', 'CT15R', 'ZT4D', 'ZT8D', 'ZH4D', 'ZH4W', 'ZH4R', 'ZC6D', 'SK6R', 'SK6W', 'ZC8R', 'CT23', 'BTRM'];
-const kAppVersion = 'F35';
+const kPrefixes = ['CT4D', 'CT6D', 'CT6W', 'CT15R', 'ZT4D', 'ZT8D', 'ZH4D', 'ZH4W', 'ZH4R', 'ZC6D', 'SK6R', 'SK6W', 'ZC8R', 'CT23', 'Z25G', 'BTRM'];
+const kAppVersion = 'F36';
 const kRepeat = {'up', 'down', 'left', 'right', 'plus', 'minus', 'su', 'sd'};
 const kPreset = {'F5', 'F6', 'F7', 'F8', 'F9'};
 
@@ -89,8 +91,19 @@ const _zb = [4, 3, 2, 1, 0, 5, 6]; // F13: ZCT3R6 b4 b2 b0 자리
 const _tt = [4, 3, 0, 1, 2, 5, 6];
 const _uu = [2, 1, 5, 6, 7, 3, 4];
 
+// F36: Z25GR 숫자 색 (r 빨강, w 흰색, g 초록) - 앱에 저장
+String gZ25Col = 'r';
+const Map<String, (String, Color, Color)> kZ25Col = {
+  'r': ('빨강', Color(0xFFFF2A1A), Color(0xFF241010)),
+  'w': ('흰색', Color(0xFFF4F6FA), Color(0xFF1C1D20)),
+  'g': ('초록', Color(0xFF2BDC4C), Color(0xFF0E2213)),
+};
+
 class Prof {
-  const Prof(this.name, this.w, this.xs, this.order, this.seg, this.colons, this.leds, this.keys, this.time);
+  const Prof(this.name, this.w, this.xs, this.order, this.seg, this.colons, this.leds, this.keys, this.time,
+      {this.labels = const {}, this.game = false});
+  final Map<String, (String, String?)> labels; // F36: 제품별 버튼 이름 (이름, 작은 글씨)
+  final bool game; // F36: Z25GR 게임타이머 (숫자 색 고르기, 성공 깜박임)
   final String name;
   final double w;
   final List<double> xs;
@@ -103,16 +116,16 @@ class Prof {
   bool get rgb => name == 'ZT4D'; // F10: ZT3AC RGB 색상 보드
   bool get lz => true; // F21: 모든 제품 새 배치 (F14 ZCT3R6 에서 시작)
   bool get white => name == 'CT4D' || name == 'ZH4W' || name == 'SK6W'; // CT6W 흰색 LED (ZT3AC 는 RGB, 기본 빨강)
-  Color get dig => white ? const Color(0xFFF4F6FA) : cLed;
-  Color get digOff => white ? const Color(0xFF1C1D20) : cLedOff;
-  String get title => name == 'CT23' ? '4자리타이머(CT23AC)' : name == 'ZC8R' ? '6자리 대형타이머(ZCT8R)' : name == 'SK6R' ? '6자리타이머(9016R)' : name == 'SK6W' ? '6자리타이머(9016W)' : name == 'ZC6D' ? '6자리타이머(ZCT3R6)' : name == 'CT6D' ? '6자리타이머(CT-6D)' : name == 'ZT4D'
+  Color get dig => game ? kZ25Col[gZ25Col]!.$2 : white ? const Color(0xFFF4F6FA) : cLed;
+  Color get digOff => game ? kZ25Col[gZ25Col]!.$3 : white ? const Color(0xFF1C1D20) : cLedOff;
+  String get title => name == 'Z25G' ? '게임타이머(Z25GR)' : name == 'CT23' ? '4자리타이머(CT23AC)' : name == 'ZC8R' ? '6자리 대형타이머(ZCT8R)' : name == 'SK6R' ? '6자리타이머(9016R)' : name == 'SK6W' ? '6자리타이머(9016W)' : name == 'ZC6D' ? '6자리타이머(ZCT3R6)' : name == 'CT6D' ? '6자리타이머(CT-6D)' : name == 'ZT4D'
           ? '4자리타이머(ZT-4D)'
           : name == 'ZT8D'
               ? '4자리타이머(ZT8AC)'
               : name == 'ZH4W'
                   ? '4자리 양면시계(ZH65DW)'
                   : name == 'ZH4R' ? '4자리 양면시계(ZH65DR)' : '4자리타이머(CT-4D)';
-  String get models => name == 'CT23' ? 'CT23AC ' : name == 'ZC8R' ? 'ZCT8R 대형 ' : name == 'SK6R' ? 'SKOC-9016 · 9016R 빨강 ' : name == 'SK6W' ? 'SKOC-9016 · 9016W 흰색 ' : name == 'ZC6D' ? 'ZCT3R6 ' : name == 'CT6D'
+  String get models => name == 'Z25G' ? 'Z25GR · GR 빨강 · GW 흰색 · GG 초록 ' : name == 'CT23' ? 'CT23AC ' : name == 'ZC8R' ? 'ZCT8R 대형 ' : name == 'SK6R' ? 'SKOC-9016 · 9016R 빨강 ' : name == 'SK6W' ? 'SKOC-9016 · 9016W 흰색 ' : name == 'ZC6D' ? 'ZCT3R6 ' : name == 'CT6D'
       ? 'CT15R · CT23C · CT5C · CT5GL · FPCT5R 공용 '
       : name == 'ZT4D' ? 'ZT3AC · ZH65C 공용 ' : name == 'ZT8D' ? 'ZT8AC ' : name == 'ZH4W' ? 'ZH65DW · 흰색 ' : name == 'ZH4R' ? 'ZH65DR · 빨강 ' : '';
 }
@@ -212,17 +225,33 @@ const pZC6D = Prof('ZC6D', 440.0, [8.0, 72.0, 166.0, 230.0, 324.0, 388.0], [5, 4
   'su': null, 'sd': null, 'plus': null, 'minus': null, 'lap': null, 'lap1': null, 'lap2': null, 'reca': null, 'pwr': 0x0C,
 }, true); // F13b: 시각 맞추기 (펌웨어 V26 이상)
 
+// F36: Z25GR 게임타이머 (V23: b0~b3 = ICN 바이트 왼쪽부터, 점 b2.7, 시계BT b3.7, b4 = 진행·부저OFF·dn·조용히, b5 = 모드)
+//   버튼 = 본체 버튼 (01 OK 02 RESET 03 K1 04 K2 05 C 06 M 07 S, +0x10 = 2초 길게)
+const pZ25G = Prof('Z25G', 300.0, [8.0, 72.0, 170.0, 234.0], [0, 1, 2, 3], [_c6, _c6, _c6, _c6],
+    [(152.0, 100.0, 2, 0x80)],
+    [('진행', 4, 0x01), ('부저OFF', 4, 0x02), ('dn', 4, 0x04), ('시계BT', 3, 0x80), ('BT', -1, 0)], {
+  'ok': 0x01, 'rst': 0x02, 'F1': 0x03, 'F2': 0x04, 'F3': 0x05, 'F4': 0x15, 'F5': 0x13, 'F6': 0x14,
+  'F7': 0x16, 'F8': 0x17, 'left': 0x06, 'right': 0x07,
+}, true, labels: {
+  'F1': ('출발값', 'K1'), 'F2': ('목표값', 'K2'), 'F3': ('C', '옵션'), 'F4': ('C 길게', '시계·모드'),
+  'F5': ('출발값', '길게'), 'F6': ('목표값', '길게'), 'F7': ('M 길게', '시 설정'), 'F8': ('S 길게', '분 설정'),
+  'left': ('M', null), 'right': ('S', null),
+}, game: true);
+
 // F18: ESP32 B16 모델 번호 -> 화면 (번호는 B16 스케치 모델 표와 같음, 0 = 미설정)
 final List<(Prof, String)> kModels = [
   (pCT6D, 'CT15R 등 6자리'), (pCT4D, 'CT6W 4자리'), (pZT4D, 'ZT3AC · ZH65C'), (pZT8D, 'ZT8AC'),
   (pZH4W, 'ZH65DW 흰색'), (pZH4R, 'ZH65DR 빨강'), (pZC6D, 'ZCT3R6'), (pSK6R, '9016R 빨강'),
   (pSK6W, '9016W 흰색'), (pZC8R, 'ZCT8R 대형'), (pCT23, 'CT23AC 4자리'),
+  (pZ25G, 'Z25GR 게임타이머'),
 ]; // kModels[n-1] = 모델 n
 
 // F19: 목록에 보일 제목 - 괄호 (CT-6D) 등을 뺌
 String plainTitle(Prof p) => p.title.replaceAll(RegExp(r'\s*\(.*?\)'), '');
 
-Prof profOf(String? n) => (n ?? '').startsWith('CT23')
+Prof profOf(String? n) => (n ?? '').startsWith('Z25G')
+    ? pZ25G
+    : (n ?? '').startsWith('CT23')
     ? pCT23
     : (n ?? '').startsWith('ZC8R')
     ? pZC8R
@@ -310,7 +339,8 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
   List<int> _frame = List.filled(6, 0);
   DateTime _lastRx = DateTime.fromMillisecondsSinceEpoch(0);
   final List<int> _buf = [];
-  Timer? _ping, _tick;
+  Timer? _ping, _tick, _winT;
+  DateTime _winUntil = DateTime(2000); // F36: 숫자 맞추기 성공 -> 화면 금색 깜박임
   bool _pwrArm = false;
   Timer? _pwrTimer;
   Prof _p = pCT4D;
@@ -336,6 +366,9 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
     _ping = Timer.periodic(const Duration(seconds: 4), (_) {
       if (_connected) _key(Snd.i.pingCode); // 핑: LD6 유지 + 화면 다시 보내기 (F27: FD = 본체 부저 끔)
     });
+    _winT = Timer.periodic(const Duration(milliseconds: 225), (_) {
+      if (mounted && DateTime.now().isBefore(_winUntil.add(const Duration(milliseconds: 300)))) setState(() {});
+    });
     _tick = Timer.periodic(const Duration(milliseconds: 500), (_) {
       if (mounted) setState(() {}); // 신호 끊김 표시 갱신
     });
@@ -345,6 +378,9 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
       setState(() {
         if (v == 'CT6D' || v == 'CT15R') _p = pCT6D;
         if (v == 'CT23') _p = pCT23;
+        if (v == 'Z25G') _p = pZ25G;
+        gZ25Col = pr.getString('z25col') ?? 'r';
+        if (!kZ25Col.containsKey(gZ25Col)) gZ25Col = 'r';
         if (v == 'ZT4D') _p = pZT4D;
         if (v == 'ZT8D') _p = pZT8D;
         if (v == 'ZH4D' || v == 'ZH4W') _p = pZH4W;
@@ -368,6 +404,7 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     _ping?.cancel();
     _tick?.cancel();
+    _winT?.cancel();
     _pwrTimer?.cancel();
     _rep?.cancel();
     _autoT?.cancel();
@@ -543,7 +580,10 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
       _p = p;
       _frame = List.filled(6, 0);
     });
-    SharedPreferences.getInstance().then((pr) => pr.setString('prof', p.name));
+    SharedPreferences.getInstance().then((pr) {
+      pr.setString('prof', p.name);
+      if (p.game && pr.getBool('snd_on') == null) Snd.i.setOn(true); // F36: 게임타이머는 휴대폰 소리 기본 켬 (팡파르)
+    });
     _loadPresets();
   }
 
@@ -586,8 +626,8 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
               ListTile(
                 dense: true,
                 leading: Text('$i', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
-                title: Text(plainTitle(kModels[i - 1].$1)),
-                subtitle: Text(kModels[i - 1].$2, style: const TextStyle(color: cDim)),
+                title: Text(kModels[i - 1].$2, style: const TextStyle(fontWeight: FontWeight.w600)), // F36: 모델 이름을 크게
+                subtitle: Text(plainTitle(kModels[i - 1].$1), style: const TextStyle(color: cDim)),
                 trailing: i == _devModel ? const Icon(Icons.check, color: cBtOn) : null,
                 onTap: () => Navigator.pop(c, i),
               ),
@@ -678,6 +718,7 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
         final cn = _buf[3];
         _buf.removeRange(0, need);
         Snd.i.onTimer(cn); // F26: 타이머 부저 소리
+        if ((cn >> 4) == 13) _winUntil = DateTime.now().add(const Duration(milliseconds: 4600)); // F36: 성공 깜박임
         continue;
       }
       if (sum == _buf[need - 1] && t == 0x11) {
@@ -1251,19 +1292,27 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
               shadows: lit ? const [Shadow(color: cBtOn, blurRadius: 6)] : null)
           : _ind(n, lit, big: big, c: (p.rgb && n == 'PM') ? palOf(f, 7) : null));
     }
+    final now = DateTime.now();
+    final win = now.isBefore(_winUntil) && (now.millisecondsSinceEpoch ~/ 450).isEven; // F36
     if (big) {
-      return Opacity(
+      return Container(
+        foregroundDecoration: win ? BoxDecoration(border: Border.all(color: const Color(0xFFFFD21A), width: 10)) : null, // 크기 변화 없이 테두리만
+        padding: const EdgeInsets.all(10),
+        child: Opacity(
         opacity: stale ? 0.35 : 1,
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           Flexible(child: AspectRatio(aspectRatio: p.w / 112, child: CustomPaint(painter: SegPainter(f, p)))),
           const SizedBox(height: 12),
           Row(mainAxisAlignment: MainAxisAlignment.center, children: ind),
         ]),
-      );
+      ));
     }
     return Container(
       padding: const EdgeInsets.fromLTRB(14, 18, 14, 12),
-      decoration: BoxDecoration(color: const Color(0xFF060606), borderRadius: BorderRadius.circular(18)),
+      decoration: BoxDecoration(color: const Color(0xFF060606), borderRadius: BorderRadius.circular(18),
+          boxShadow: win ? const [BoxShadow(color: Color(0xFFFFD21A), blurRadius: 30)] : null),
+      foregroundDecoration: win ? BoxDecoration(borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: const Color(0xFFFFD21A), width: 4)) : null, // F36: 성공 깜박임
       child: Stack(alignment: Alignment.center, children: [
         Opacity(
           opacity: stale ? 0.35 : 1,
@@ -1313,6 +1362,7 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
         _title('설정'),
         _settingsZ(on),
         const SizedBox(height: 12),
+        if (_p.keys['n1'] != null)
         _panel('숫자 입력', [
           _grid(5, [
             for (var n = 1; n <= 9; n++) _btn('$n', 'n$n', enabled: on),
@@ -1444,6 +1494,10 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
           Row(children: [
             Expanded(child: _raw('큰 화면', _enterBig)),
             const SizedBox(width: 8),
+            if (_p.game) ...[
+              Expanded(child: _raw('숫자 색: ${kZ25Col[gZ25Col]!.$1}', _nextCol)),
+              const SizedBox(width: 8),
+            ],
             Expanded(child: _raw('리모컨 설정', _settingsSheet)),
           ]),
           if (_p.time) ...[
@@ -1453,6 +1507,13 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
       ];
 
   static const Widget _e = SizedBox();
+
+  // F36: Z25GR 숫자 색 빨강 -> 흰색 -> 초록
+  void _nextCol() {
+    const o = ['r', 'w', 'g'];
+    setState(() => gZ25Col = o[(o.indexOf(gZ25Col) + 1) % 3]);
+    SharedPreferences.getInstance().then((pr) => pr.setString('z25col', gZ25Col));
+  }
 
   // 접지 않는 판 (제목 + 버튼)
   Widget _panel(String t, List<Widget> kids) => Container(
@@ -1513,6 +1574,14 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
       ),
     );
     const gap = SizedBox(width: 6);
+    if (_p.game) {
+      // F36: Z25GR = [M] [OK] [S]
+      return Row(children: [
+        Expanded(child: _btn('M', 'left', h: 52, fs: 22, bold: true, enabled: on)), gap,
+        Expanded(child: ok), gap,
+        Expanded(child: _btn('S', 'right', h: 52, fs: 22, bold: true, enabled: on)),
+      ]);
+    }
     Widget row(List<Widget> c) => Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
           Expanded(flex: 16, child: c[0]), gap,
           Expanded(flex: 9, child: c[1]), gap,
@@ -1600,6 +1669,10 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
           {Color bg = cKey, double h = 48, double fs = 16, bool bold = false, bool enabled = true}) {
     final k = _p.keys[id];
     final en = enabled && k != null;
+    final lb = _p.labels[id]; // F36: 제품별 버튼 이름 (반복·이름 붙이기 없음)
+    if (lb != null) {
+      return _raw(lb.$1, () { if (k != null) _press(k); }, bg: bg, h: h, fs: fs, bold: bold, enabled: en, sub: lb.$2);
+    }
     if (kRepeat.contains(id)) {
       // F6: 누르고 있으면 반복 (누를 때 1번 + 0.4초 뒤 0.15초마다)
       return Listener(
@@ -1724,9 +1797,10 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
 // ---------------------------------------------------------------- 7세그먼트
 
 class SegPainter extends CustomPainter {
-  SegPainter(this.f, this.p);
+  SegPainter(this.f, this.p) : col = gZ25Col;
   final List<int> f;
   final Prof p;
+  final String col; // F36: 숫자 색이 바뀌면 다시 그림
 
   // 60x100 칸 안의 세그먼트 (웹 앱과 같은 모양)
   static Path _h(double y) => Path()
@@ -1784,5 +1858,5 @@ class SegPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(SegPainter old) => old.f != f || old.p != p;
+  bool shouldRepaint(SegPainter old) => old.f != f || old.p != p || old.col != col;
 }

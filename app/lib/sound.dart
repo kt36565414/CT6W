@@ -66,6 +66,10 @@ class Snd {
   // F35: 휴대폰 파일 전용 플레이어 + 반복 설정
   final Map<int, bool> repeat = {};           // true = 횟수만큼 반복 (기본 한 번)
   final AudioPlayer _fpl = AudioPlayer();
+  // F35: 블루투스 스피커 깨어 있게 - 무음을 계속 흘려 보냄. 쉬고 있던 스피커는 소리의 처음
+  // 0.3~0.6초를 잘라 먹어 종 2~3번 중 마지막 1번만 들리거나 축하음 도입이 잘렸음.
+  final AudioPlayer _kpl = AudioPlayer();
+  bool _kaOn = false;
   int _fileGen = 0;                           // 새 소리가 오면 바뀜 -> 앞 반복 멈춤
   Timer? _fileCap;
   static const int kRepMaxFileMs = 3000;      // 3초 이하 파일만 반복
@@ -95,12 +99,14 @@ class Snd {
       await pl.setReleaseMode(ReleaseMode.stop);
     }
     _loaded = true;
+    if (on) _keepAlive(true);
   }
 
   Future<void> setOn(bool v) async {
     on = v;
     (await SharedPreferences.getInstance()).setBool('snd_on', v);
     onPingChange?.call();
+    _keepAlive(v);
   }
 
   Future<void> setQuiet(bool v) async {
@@ -112,6 +118,23 @@ class Snd {
   Future<void> setChoice(int code, String c) async {
     choice[code] = c;
     (await SharedPreferences.getInstance()).setString('snd_$code', c);
+  }
+
+  Future<void> _keepAlive(bool want) async {
+    if (want == _kaOn || _dir == null) return;
+    _kaOn = want;
+    try {
+      if (!want) {
+        await _kpl.stop();
+        return;
+      }
+      final path = '$_dir/silence_1s.wav';
+      if (!File(path).existsSync()) await File(path).writeAsBytes(_wav(Float32List(_sr)), flush: true);
+      // 다른 앱 음악을 멈추지 않도록 오디오 포커스를 잡지 않음
+      await _kpl.setAudioContext(AudioContext(android: AudioContextAndroid(audioFocus: AndroidAudioFocus.none)));
+      await _kpl.setReleaseMode(ReleaseMode.loop);
+      await _kpl.play(DeviceFileSource(path));
+    } catch (_) {}
   }
 
   Future<void> setRepeat(int code, bool v) async {
