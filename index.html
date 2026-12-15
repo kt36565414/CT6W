@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <meta name="theme-color" content="#111214">
 <title>타이머 리모컨 (CT-4D / CT-6D / ZT-4D / ZT8AC)</title>
+<!-- A38 2026-12-15: Z25GR 4자리 숫자맞추기 게임타이머 (Z25G-, 모델 12, 펌웨어 V23) - 게임 버튼, 숫자 색 빨강/흰색/초록, 성공하면 팡파르 + 화면 금색 깜박임, 휴대폰 소리 기본 켬 -->
 <!-- A37 2026-12-12: 휴대폰 파일 '한 번 / 횟수만큼' - 3초 이하만 반복(0.2초 간격, 앞뒤 무음 자름, 최대 10초), 새 소리가 오면 앞 파일 멈춤.
      A36 2026-12-12: 복싱 종을 본체 부저처럼 횟수대로 또렷하게 (0.3초 간격, 다음 종이 칠 때 앞 종소리를 줄임).
      A35 2026-12-12: 본체 부저 끄기를 끌 때 FC(본체 부저 바로 켬)를 보냄 (CT23AC R11~).
@@ -80,6 +81,7 @@ button:focus-visible{outline:2px solid #6aa8ff;outline-offset:2px}
 button:disabled{opacity:.35}
 #conn{background:#2b5cff;padding:0 16px;font-weight:600}
 #conn.off{background:var(--key)}
+.face.win{animation:win .45s 10 alternate}@keyframes win{to{box-shadow:inset 0 0 0 5px #ffd21a,0 0 48px #ffd21a}}
 .face{background:#060606;border-radius:18px;padding:18px 14px 12px;box-shadow:inset 0 0 0 2px #000,inset 0 6px 18px #000,0 1px 0 #ffffff14;position:relative}
 .face.stale svg{opacity:.35}
 .hide{display:none!important}
@@ -128,7 +130,7 @@ details>div{padding-bottom:12px}
 .mode small{display:block;font-size:11px;font-weight:500;line-height:1.1;margin-top:1px;opacity:.9;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mode.named{font-size:15px;line-height:1.1}
 #lock{display:none;font-size:13px;margin-left:4px}
-.tools{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.tools{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px;margin-top:12px}
 #modal{position:fixed;inset:0;background:#000b;display:none;align-items:center;justify-content:center;z-index:20;padding:20px}
 #modal.show{display:flex}
 #modal .box{background:var(--panel);border-radius:16px;padding:18px;width:100%;max-width:360px}
@@ -243,6 +245,7 @@ body.lz #bTime{grid-column:auto}
 
 <div class="tools" id="tools">
   <button id="bBig">큰 화면</button>
+  <button id="bCol" class="hide">숫자 색</button>
   <button id="bSet">리모컨 설정</button>
 </div>
 
@@ -272,7 +275,7 @@ body.lz #bTime{grid-column:auto}
   <div class="row"><button id="mNo">취소</button><button id="mYes" class="ok">확인</button></div>
 </div></div>
 
-<p class="note">버튼은 IR 리모컨과 같은 동작을 합니다. 화면은 시계 본체에서 받은 그대로 표시됩니다.<br><span id="models"></span>(앱 A37)</p>
+<p class="note">버튼은 IR 리모컨과 같은 동작을 합니다. 화면은 시계 본체에서 받은 그대로 표시됩니다.<br><span id="models"></span>(앱 A38)</p>
 
 <script>
 {
@@ -342,11 +345,21 @@ PROF.CT23=Object.assign({},PROF.CT6D,{name:'CT23',title:'4자리타이머(CT23AC
   colons:[[150,40,3,0x80],[146,76,3,0x80]],
   leds:[['PM',5,0x80],['READY',1,0x80],['반복',4,0x01],['MUTE',0,0x01],['RTIM',2,0x01],['BT',-1,0]],
   keys:Object.assign({},PROF.CT6D.keys,{F12:0x52,lap1:0x23,lap2:0x41,lap3:0x05})});
+/* A38: Z25GR 게임타이머 (V23: b0~b3 = ICN 바이트 왼쪽부터, 점 b2.7, 시계BT b3.7, b4 = 진행·부저OFF·dn·조용히, b5 = 모드)
+ * 버튼 = 본체 버튼 (코드 01 OK 02 RESET 03 K1 04 K2 05 C 06 M 07 S, +0x10 = 2초 길게) */
+PROF.Z25G={name:'Z25G',title:'게임타이머(Z25GR)',models:'Z25GR · GR 빨강 · GW 흰색 · GG 초록 ',w:300,xs:[8,72,170,234],order:[0,1,2,3],seg:[C6,C6,C6,C6],
+  colons:[[152,100,2,0x80]],
+  leds:[['진행',4,0x01],['부저OFF',4,0x02],['dn',4,0x04],['시계BT',3,0x80],['BT',-1,0]],
+  keys:{ok:0x01,rst:0x02,F1:0x03,F2:0x04,F3:0x05,F4:0x15,F5:0x13,F6:0x14,F7:0x16,F8:0x17,left:0x06,right:0x07},
+  labels:{F1:'출발값<small>K1</small>',F2:'목표값<small>K2</small>',F3:'C<small>옵션</small>',F4:'C 길게<small>시계·모드</small>',
+    F5:'출발값 길게',F6:'목표값 길게',F7:'M 길게<small>시 설정</small>',F8:'S 길게<small>분 설정</small>',left:'M',right:'S'},time:true,color:true};
+const Z25COL={r:['빨강','#ff2a1a','#241010'],w:['흰색','#f4f6fa','#1c1d20'],g:['초록','#2bdc4c','#0e2213']};
+function z25col(){let c='r';try{c=localStorage.getItem('z25col')||'r';}catch(e){}return Z25COL[c]?c:'r';}
 /* A21: ESP32 B16 모델 번호 -> 화면 (번호는 B16 스케치 모델 표와 같음) */
 const MODEL_LIST=[null,['CT6D','CT15R 등 6자리'],['CT4D','CT6W 4자리'],['ZT4D','ZT3AC · ZH65C'],['ZT8D','ZT8AC'],['ZH4W','ZH65DW 흰색'],['ZH4R','ZH65DR 빨강'],
-  ['ZC6D','ZCT3R6'],['SK6R','9016R 빨강'],['SK6W','9016W 흰색'],['ZC8R','ZCT8R 대형'],['CT23','CT23AC 4자리']];
+  ['ZC6D','ZCT3R6'],['SK6R','9016R 빨강'],['SK6W','9016W 흰색'],['ZC8R','ZCT8R 대형'],['CT23','CT23AC 4자리'],['Z25G','Z25GR 게임타이머']];
 let devModel=-1;                                 /* -1 = 모름 (B15 이하 모듈) */
-const profOf=n=>/^CT23/.test(n||'')?PROF.CT23:/^ZC8R/.test(n||'')?PROF.ZC8R:/^SK6W/.test(n||'')?PROF.SK6W:/^SK6/.test(n||'')?PROF.SK6R:/^ZC6D/.test(n||'')?PROF.ZC6D:/^CT(6D|15R)/.test(n||'')?PROF.CT6D:/^ZT4D/.test(n||'')?PROF.ZT4D:/^ZT8D/.test(n||'')?PROF.ZT8D:/^ZH4R/.test(n||'')?PROF.ZH4R:/^ZH4/.test(n||'')?PROF.ZH4W:PROF.CT4D;
+const profOf=n=>/^Z25G/.test(n||'')?PROF.Z25G:/^CT23/.test(n||'')?PROF.CT23:/^ZC8R/.test(n||'')?PROF.ZC8R:/^SK6W/.test(n||'')?PROF.SK6W:/^SK6/.test(n||'')?PROF.SK6R:/^ZC6D/.test(n||'')?PROF.ZC6D:/^CT(6D|15R)/.test(n||'')?PROF.CT6D:/^ZT4D/.test(n||'')?PROF.ZT4D:/^ZT8D/.test(n||'')?PROF.ZT8D:/^ZH4R/.test(n||'')?PROF.ZH4R:/^ZH4/.test(n||'')?PROF.ZH4W:PROF.CT4D;
 
 /* ---------- 7세그먼트 그리기 ---------- */
 const H=(y)=>`M10,${y}L15,${y-5}L45,${y-5}L50,${y}L45,${y+5}L15,${y+5}Z`;
@@ -356,8 +369,12 @@ const BT='<svg class="bt" id="Lbt" viewBox="0 0 12 20" aria-label="블루투스"
 function setProfile(p){
   P=p;
   const W=p.name==='CT4D'||p.name==='ZH4W'||p.name==='SK6W';   /* A12: CT6W white LED digits (ZT3AC RGB default red) */
-  document.documentElement.style.setProperty('--dig',W?'#f4f6fa':'#ff2a1a');
-  document.documentElement.style.setProperty('--digoff',W?'#1c1d20':'#241010');
+  const Z=p.color?Z25COL[z25col()]:null;                       /* A38: Z25GR 숫자 색 */
+  document.documentElement.style.setProperty('--dig',Z?Z[1]:W?'#f4f6fa':'#ff2a1a');
+  document.documentElement.style.setProperty('--digoff',Z?Z[2]:W?'#1c1d20':'#241010');
+  $('bCol').classList.toggle('hide',!p.color);
+  $('bPWR').classList.toggle('hide',p.keys.pwr==null);                               /* A38: 없는 버튼은 숨김 */
+  $('dNum').classList.toggle('hide',!['n1','n0'].some(k=>p.keys[k]!=null));if(Z)$('bCol').textContent='숫자 색: '+Z[0];
   let s='';
   p.xs.forEach((x,d)=>{s+=`<g transform="translate(${x},8) skewX(-6)">`+Object.keys(SP).map(k=>`<path class="seg" id="s${d}${k}" d="${SP[k]}"/>`).join('')+'</g>';});
   p.colons.forEach(([x,y],i)=>{s+=`<circle class="seg" id="C${i}" cx="${x}" cy="${y}" r="6"/>`;});
@@ -365,6 +382,8 @@ function setProfile(p){
   $('disp').innerHTML=s;
   $('leds').innerHTML=p.leds.map(([n],i)=>n==='BT'?`<span>${BT}</span>`:`<span><i id="L${i}"></i>${n}</span>`).join('');
   document.querySelectorAll('button[data-id]').forEach(b=>b.classList.toggle('hide',p.keys[b.dataset.id]==null));
+  document.querySelectorAll('button[data-id]').forEach(b=>{if(b.dataset.def===undefined)b.dataset.def=b.innerHTML;   /* A38: 제품별 버튼 이름 */
+    const L=p.labels&&p.labels[b.dataset.id];b.innerHTML=L!=null?L:b.dataset.def;});
   $('bTime').classList.toggle('hide',!p.time);
   ['1','2','3'].forEach(n=>document.querySelectorAll(`button[data-id=lap${n}]`).forEach(b=>b.textContent=(p.name==='CT23'?'LA':'LAP')+n));   /* A25 */
   layoutZ(true);   /* A23: 모든 제품 새 배치 */
@@ -389,6 +408,9 @@ function draw(b){
   });
 }
 
+/* A38: 숫자 맞추기 성공 -> 화면 테두리 금색 깜박임 (큰 화면에서도) */
+let winT=null;
+function winFlash(){const f=$('face');f.classList.remove('win');void f.offsetWidth;f.classList.add('win');clearTimeout(winT);winT=setTimeout(()=>f.classList.remove('win'),4600);}
 /* ---------- 받은 데이터 해석: AA 0D 06 seq b0..b5 sum ---------- */
 function parse(){
   for(;;){
@@ -402,7 +424,7 @@ function parse(){
     if(sum===buf[need-1]){
       if(t===0x0D){lastFrame=buf.slice(4,need-1);draw(lastFrame);lastRx=Date.now();}
       else if(t===0x11)onModel(buf[3]);
-      else if(t===0x12)Snd.onTimer(buf[3]);   /* A28 부저 소리 */
+      else if(t===0x12){Snd.onTimer(buf[3]);if((buf[3]>>4)===13)winFlash();}   /* A28 부저 소리, A38 성공 깜박임 */
       else onLock(buf.slice(3,need-1));
       buf=buf.slice(need);
     }
@@ -444,7 +466,7 @@ document.querySelectorAll('button[data-id]').forEach(b=>{
     if(b.disabled)return;
     longDone=false;stop();
     if(REPEAT.has(id)){tap(id);t1=setTimeout(()=>{t2=setInterval(()=>tap(id),150);},400);}
-    else if(PRESET.has(id)){t1=setTimeout(()=>{longDone=true;renamePreset(id);},700);}
+    else if(PRESET.has(id)&&!P.labels){t1=setTimeout(()=>{longDone=true;renamePreset(id);},700);}
   });
   ['pointerup','pointerleave','pointercancel'].forEach(ev=>b.addEventListener(ev,stop));
   b.addEventListener('contextmenu',e=>e.preventDefault());
@@ -471,6 +493,7 @@ function ask(title,text,val,opt={}){
 /* ---------- A9 프리셋 이름 (이 휴대폰에만 저장) ---------- */
 const pnKey=id=>'pn_'+P.name+'_'+id;
 function presetLabels(){
+  if(P.labels)return;                          /* A38: 이름이 정해진 제품(Z25GR)은 그대로 */
   PRESET.forEach(id=>{
     const b=document.querySelector(`button.mode[data-id="${id}"]`);if(!b)return;
     let n='';try{n=localStorage.getItem(pnKey(id))||'';}catch(e){}
@@ -576,6 +599,8 @@ function leaveBig(){
   try{screen.orientation.unlock();}catch(e){}
 }
 $('face').addEventListener('click',()=>{if(document.body.classList.contains('big'))leaveBig();});
+$('bCol').addEventListener('click',()=>{const o=['r','w','g'],n=o[(o.indexOf(z25col())+1)%3];   /* A38: 빨강 -> 흰색 -> 초록 */
+  try{localStorage.setItem('z25col',n);}catch(e){}setProfile(P);});
 document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement)document.body.classList.remove('big');});
 
 /* A17: ZC6D 배치 / 기본 배치 */
@@ -654,7 +679,7 @@ $('conn').addEventListener('click',async()=>{
   /* 이 페이지에서 전에 연결했던 기기가 있으면 목록 없이 바로 다시 연결 */
   if(dev){try{want=true;await link();return;}catch(e){want=false;}}
   try{
-    const d=await navigator.bluetooth.requestDevice({filters:[{namePrefix:'CT4D'},{namePrefix:'CT6D'},{namePrefix:'CT6W'},{namePrefix:'CT15R'},{namePrefix:'ZT4D'},{namePrefix:'ZT8D'},{namePrefix:'ZH4D'},{namePrefix:'ZH4W'},{namePrefix:'ZH4R'},{namePrefix:'ZC6D'},{namePrefix:'SK6R'},{namePrefix:'SK6W'},{namePrefix:'ZC8R'},{namePrefix:'CT23'},{namePrefix:'BTRM'}],optionalServices:[NUS]});
+    const d=await navigator.bluetooth.requestDevice({filters:[{namePrefix:'CT4D'},{namePrefix:'CT6D'},{namePrefix:'CT6W'},{namePrefix:'CT15R'},{namePrefix:'ZT4D'},{namePrefix:'ZT8D'},{namePrefix:'ZH4D'},{namePrefix:'ZH4W'},{namePrefix:'ZH4R'},{namePrefix:'ZC6D'},{namePrefix:'SK6R'},{namePrefix:'SK6W'},{namePrefix:'ZC8R'},{namePrefix:'CT23'},{namePrefix:'Z25G'},{namePrefix:'BTRM'}],optionalServices:[NUS]});
     if(d!==dev){d.addEventListener('gattserverdisconnected',lost);dev=d;}
     want=true;await link();
   }catch(e){
@@ -795,7 +820,9 @@ const Snd=(()=>{
   async function asset(kind){if(kind in assetBuf)return assetBuf[kind];const a=ac();if(!a)return null;
     try{const r=await fetch(SND_ASSET[kind]);if(!r.ok)throw 0;assetBuf[kind]=await a.decodeAudioData(await r.arrayBuffer());}catch(e){assetBuf[kind]=null;}
     return assetBuf[kind];}
-  const ac=()=>{if(!ctx){const C=window.AudioContext||window.webkitAudioContext;if(C)ctx=new C();}if(ctx&&ctx.state==='suspended')ctx.resume();return ctx;};
+  const ac=()=>{if(!ctx){const C=window.AudioContext||window.webkitAudioContext;if(C){ctx=new C();
+      /* A37: 블루투스 스피커 깨어 있게 - 아주 작은 무음 신호를 계속 흘림 (처음 소리 잘림 방지) */
+      try{const o=ctx.createOscillator(),g=ctx.createGain();o.frequency.value=20;g.gain.value=0.00001;o.connect(g);g.connect(ctx.destination);o.start();}catch(e){}}}if(ctx&&ctx.state==='suspended')ctx.resume();return ctx;};
   const db=()=>new Promise((ok,no)=>{try{const r=indexedDB.open('cmos_snd',1);r.onupgradeneeded=()=>r.result.createObjectStore('f');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error);}catch(e){no(e);}});
   const dbPut=async(k,v)=>{const d=await db();return new Promise(ok=>{const t=d.transaction('f','readwrite');t.objectStore('f').put(v,k);t.oncomplete=ok;t.onerror=ok;});};
   const dbGet=async k=>{const d=await db();return new Promise(ok=>{const q=d.transaction('f').objectStore('f').get(k);q.onsuccess=()=>ok(q.result);q.onerror=()=>ok(null);});};
@@ -820,7 +847,7 @@ const Snd=(()=>{
       out[pos+i]=(.8*Math.sin(2*Math.PI*2700*t)+.15*Math.sin(2*Math.PI*8100*t))*env*.9;}pos+=len+Math.round(off*SR/1000);}
     return out;}
   const S={
-    get on(){return ls('snd_on','0')==='1';}, setOn(v){lset('snd_on',v?'1':'0');},
+    get on(){return ls('snd_on',(typeof P!=='undefined'&&P.name==='Z25G')?'1':'0')==='1';}   /* A38: Z25GR 은 기본 켬 */, setOn(v){lset('snd_on',v?'1':'0');},
     get quiet(){return ls('snd_quiet','0')==='1';}, setQuiet(v){lset('snd_quiet',v?'1':'0');},
     choice(code){const d=SND_KINDS.find(k=>k[0]===code);return ls('snd_'+code,d?d[3]:'body');},
     setChoice(code,c){lset('snd_'+code,c);},
