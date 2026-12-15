@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <meta name="theme-color" content="#111214">
 <title>타이머 리모컨 (CT-4D / CT-6D / ZT-4D / ZT8AC)</title>
+<!-- A40 2026-12-15: Z25GR 버튼 이름을 고객 설명서(Ver 11.27)와 같게 A·B·C·M·S·OK·R 로 통일 -->
+<!-- A39 2026-12-15: Z25GR '00.00 (M+S)' 버튼 = 설정 중 숫자 지우기 (코드 08, 펌웨어 V31~) -->
 <!-- A38 2026-12-15: Z25GR 4자리 숫자맞추기 게임타이머 (Z25G-, 모델 12, 펌웨어 V23) - 게임 버튼, 숫자 색 빨강/흰색/초록, 성공하면 팡파르 + 화면 금색 깜박임, 휴대폰 소리 기본 켬 -->
 <!-- A37 2026-12-12: 휴대폰 파일 '한 번 / 횟수만큼' - 3초 이하만 반복(0.2초 간격, 앞뒤 무음 자름, 최대 10초), 새 소리가 오면 앞 파일 멈춤.
      A36 2026-12-12: 복싱 종을 본체 부저처럼 횟수대로 또렷하게 (0.3초 간격, 다음 종이 칠 때 앞 종소리를 줄임).
@@ -275,7 +277,7 @@ body.lz #bTime{grid-column:auto}
   <div class="row"><button id="mNo">취소</button><button id="mYes" class="ok">확인</button></div>
 </div></div>
 
-<p class="note">버튼은 IR 리모컨과 같은 동작을 합니다. 화면은 시계 본체에서 받은 그대로 표시됩니다.<br><span id="models"></span>(앱 A38)</p>
+<p class="note">버튼은 IR 리모컨과 같은 동작을 합니다. 화면은 시계 본체에서 받은 그대로 표시됩니다.<br><span id="models"></span>(앱 A40)</p>
 
 <script>
 {
@@ -349,10 +351,12 @@ PROF.CT23=Object.assign({},PROF.CT6D,{name:'CT23',title:'4자리타이머(CT23AC
  * 버튼 = 본체 버튼 (코드 01 OK 02 RESET 03 K1 04 K2 05 C 06 M 07 S, +0x10 = 2초 길게) */
 PROF.Z25G={name:'Z25G',title:'게임타이머(Z25GR)',models:'Z25GR · GR 빨강 · GW 흰색 · GG 초록 ',w:300,xs:[8,72,170,234],order:[0,1,2,3],seg:[C6,C6,C6,C6],
   colons:[[152,100,2,0x80]],
-  leds:[['진행',4,0x01],['부저OFF',4,0x02],['dn',4,0x04],['시계BT',3,0x80],['BT',-1,0]],
-  keys:{ok:0x01,rst:0x02,F1:0x03,F2:0x04,F3:0x05,F4:0x15,F5:0x13,F6:0x14,F7:0x16,F8:0x17,left:0x06,right:0x07},
-  labels:{F1:'출발값<small>K1</small>',F2:'목표값<small>K2</small>',F3:'C<small>옵션</small>',F4:'C 길게<small>시계·모드</small>',
-    F5:'출발값 길게',F6:'목표값 길게',F7:'M 길게<small>시 설정</small>',F8:'S 길게<small>분 설정</small>',left:'M',right:'S'},time:true,color:true};
+  leds:[['진행',4,0x01],['묵음',4,0x02],['dn',4,0x04],['신호',3,0x80],['BT',-1,0]],
+  keys:{ok:0x01,rst:0x02,F1:0x03,F2:0x04,F3:0x05,F4:0x15,F5:0x13,F6:0x14,F7:0x16,F8:0x17,F9:0x08,left:0x06,right:0x07},
+  labels:{bOK:'OK &nbsp;시작 / 정지',bRST:'R &nbsp;리셋',
+    F1:'A<small>출발값</small>',F2:'B<small>목표값</small>',F3:'C<small>메뉴</small>',F4:'C 길게<small>시계</small>',
+    F5:'A 길게<small>완료 알림</small>',F6:'B 길게<small>완료 알림</small>',F7:'M 길게<small>시 맞추기</small>',F8:'S 길게<small>분 맞추기</small>',
+    F9:'M+S<small>00.00</small>',left:'M',right:'S'},time:true,color:true};
 const Z25COL={r:['빨강','#ff2a1a','#241010'],w:['흰색','#f4f6fa','#1c1d20'],g:['초록','#2bdc4c','#0e2213']};
 function z25col(){let c='r';try{c=localStorage.getItem('z25col')||'r';}catch(e){}return Z25COL[c]?c:'r';}
 /* A21: ESP32 B16 모델 번호 -> 화면 (번호는 B16 스케치 모델 표와 같음) */
@@ -383,7 +387,7 @@ function setProfile(p){
   $('leds').innerHTML=p.leds.map(([n],i)=>n==='BT'?`<span>${BT}</span>`:`<span><i id="L${i}"></i>${n}</span>`).join('');
   document.querySelectorAll('button[data-id]').forEach(b=>b.classList.toggle('hide',p.keys[b.dataset.id]==null));
   document.querySelectorAll('button[data-id]').forEach(b=>{if(b.dataset.def===undefined)b.dataset.def=b.innerHTML;   /* A38: 제품별 버튼 이름 */
-    const L=p.labels&&p.labels[b.dataset.id];b.innerHTML=L!=null?L:b.dataset.def;});
+    const L=p.labels&&(p.labels[b.id]??p.labels[b.dataset.id]);b.innerHTML=L!=null?L:b.dataset.def;});
   $('bTime').classList.toggle('hide',!p.time);
   ['1','2','3'].forEach(n=>document.querySelectorAll(`button[data-id=lap${n}]`).forEach(b=>b.textContent=(p.name==='CT23'?'LA':'LAP')+n));   /* A25 */
   layoutZ(true);   /* A23: 모든 제품 새 배치 */
