@@ -56,6 +56,7 @@ class Snd {
 
   bool on = false; // 휴대폰으로 소리 내기
   bool quiet = false; // F27: 본체 부저 끄기 (블루투스 스피커로만)
+  bool loud = false;  // F39: 체육관용 크게 (큰 소리 파일 + 합성음 키우기)
   void Function()? onPingChange; // F27: 설정이 바뀌면 바로 핑 보내기 (main.dart)
 
   /// F27: 핑 FE = 보통, FD = 화면 + 본체 부저 10초 끔 (4초마다 보내므로 끊기면 10초 뒤 본체 소리 복귀)
@@ -86,6 +87,7 @@ class Snd {
     final p = await SharedPreferences.getInstance();
     on = p.getBool('snd_on') ?? false;
     quiet = p.getBool('snd_quiet') ?? false;
+    loud = p.getBool('snd_loud') ?? false;
     for (final k in kSndKinds) {
       final c = p.getString('snd_${k.code}');
       if (c != null) choice[k.code] = c;
@@ -107,6 +109,11 @@ class Snd {
     (await SharedPreferences.getInstance()).setBool('snd_on', v);
     onPingChange?.call();
     _keepAlive(v);
+  }
+
+  Future<void> setLoud(bool v) async {           // F39
+    loud = v;
+    (await SharedPreferences.getInstance()).setBool('snd_loud', v);
   }
 
   Future<void> setQuiet(bool v) async {
@@ -223,7 +230,7 @@ class Snd {
       _next = (_next + 1) % _pl.length;
       try {
         await pl.stop();
-        await pl.play(AssetSource('snd/fanfare_party3.mp3'));
+        await pl.play(AssetSource(loud ? 'snd/fanfare_party3_loud.mp3' : 'snd/fanfare_party3.mp3'));   // F39
         return;
       } catch (_) {}
     }
@@ -232,12 +239,14 @@ class Snd {
       path = _userPath(code);
     } else {
       final kind = c == 'file' ? 'body' : (c == 'fanfare' ? 'melody' : c);
-      path = '$_dir/gen3_${kind}_${code}_$n.wav';
+      path = '$_dir/gen3${loud ? 'L' : ''}_${kind}_${code}_$n.wav';   // F39: 크게는 따로 저장
       final f = File(path);
       if (!f.existsSync()) {
         Float32List? s;
-        if (kind == 'bell') s = await _bellRec(n < 1 ? 1 : (n > 9 ? 9 : n));
-        await f.writeAsBytes(_wav(s ?? _synth(kind, code, n)), flush: true);
+        if (kind == 'bell') s = await _bellRec(n < 1 ? 1 : (n > 9 ? 9 : n), loud);
+        s ??= _synth(kind, code, n);
+        if (loud && kind != 'bell') s = _loudify(s);   // F39: 합성음 키우기 (종소리는 큰 파일 사용)
+        await f.writeAsBytes(_wav(s), flush: true);
       }
     }
     final pl = _pl[_next];
@@ -295,11 +304,30 @@ class Snd {
   }
 
   // F29: 실제 복싱 벨 녹음(assets/snd/boxing_bell.wav, 22.05 kHz 16비트 모노)을 n 번 (0.4 초 간격) 겹쳐 만듦
-  static Float32List? _bellPcm;
-  static Future<Float32List?> _bellRec(int n) async {
+  // F39: 체육관용 크게 - 최대값을 맞추고 부드럽게 눌러(tanh) 평균 음량을 약 2배로
+  static Float32List _loudify(Float32List s) {
+    var m = 0.0;
+    for (final v in s) {
+      if (v.abs() > m) m = v.abs();
+    }
+    if (m < 1e-6) return s;
+    const k = 3.0;
+    final t = (math.exp(2 * k) - 1) / (math.exp(2 * k) + 1); // tanh(k)
+    final out = Float32List(s.length);
+    for (var i = 0; i < s.length; i++) {
+      final x = k * s[i] / m;
+      final e = math.exp(2 * x);
+      out[i] = 0.97 * ((e - 1) / (e + 1)) / t;
+    }
+    return out;
+  }
+
+  static final Map<bool, Float32List> _bellPcmC = {};   // F39: 보통 / 크게 녹음
+  static Future<Float32List?> _bellRec(int n, [bool loud = false]) async {
+    Float32List? bellPcm = _bellPcmC[loud];
     try {
-      if (_bellPcm == null) {
-        final bd = await rootBundle.load('assets/snd/boxing_bell.wav');
+      if (bellPcm == null) {
+        final bd = await rootBundle.load(loud ? 'assets/snd/boxing_bell_loud.wav' : 'assets/snd/boxing_bell.wav');
         // 'data' 덩어리 찾기
         var o = 12;
         while (o + 8 <= bd.lengthInBytes) {
@@ -311,13 +339,14 @@ class Snd {
             for (var i = 0; i < cnt; i++) {
               p[i] = bd.getInt16(o + 8 + i * 2, Endian.little) / 32768.0;
             }
-            _bellPcm = p;
+            bellPcm = p;
+            _bellPcmC[loud] = p;
             break;
           }
           o += 8 + sz + (sz & 1);
         }
       }
-      final p = _bellPcm;
+      final p = bellPcm;
       if (p == null) return null;
       final gap = (0.3 * _sr).round();          // F34: 본체 부저처럼 횟수대로 (0.3초 간격)
       final duck = (0.03 * _sr).round();
@@ -477,6 +506,16 @@ class _SoundPageState extends State<SoundPage> {
                         setState(() {});
                       }
                     : null,
+              ),
+              SwitchListTile(
+                title: const Text('체육관용 크게 (소리 키우기)', style: TextStyle(fontWeight: FontWeight.w600)),
+                subtitle: const Text('시끄러운 체육관·행사장용. 종소리·팡파르는 크게 만든 파일로, 다른 소리도 약 2배로 키워 냅니다. 휴대폰 미디어 볼륨은 최대로 두세요. (휴대폰 파일은 그대로)',
+                    style: TextStyle(color: dim)),
+                value: s.loud,
+                onChanged: (v) async {
+                  await s.setLoud(v);
+                  setState(() {});
+                },
               ),
               const Padding(
                 padding: EdgeInsets.fromLTRB(16, 4, 16, 10),

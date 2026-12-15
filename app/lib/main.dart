@@ -1,3 +1,4 @@
+// F39 (2026-12-15): 부저 소리 '체육관용 크게' - 큰 소리 종소리·팡파르 파일 + 합성음 키우기
 // F38 (2026-12-15): Z25GR 버튼 이름을 고객 설명서(Ver 11.27)와 같게 A·B·C·M·S·OK·R 로 통일
 // F37 (2026-12-15): Z25GR '00.00 (M+S)' 버튼 = 설정 중 숫자 지우기 (코드 08, 펌웨어 V31~)
 // F36 (2026-12-15): Z25GR 4자리 숫자맞추기 게임타이머 (Z25G-, 모델 12, 펌웨어 V23). 게임 버튼(출발값·목표값·C·M·S, 길게),
@@ -80,7 +81,7 @@ const kNus = '6e400001-b5a3-f393-e0a9-e50e24dcca9e';
 const kRx = '6e400002-b5a3-f393-e0a9-e50e24dcca9e'; // 휴대폰 -> 시계 (쓰기)
 const kTx = '6e400003-b5a3-f393-e0a9-e50e24dcca9e'; // 시계 -> 휴대폰 (알림)
 const kPrefixes = ['CT4D', 'CT6D', 'CT6W', 'CT15R', 'ZT4D', 'ZT8D', 'ZH4D', 'ZH4W', 'ZH4R', 'ZC6D', 'SK6R', 'SK6W', 'ZC8R', 'CT23', 'Z25G', 'BTRM'];
-const kAppVersion = 'F38';
+const kAppVersion = 'F39';
 const kRepeat = {'up', 'down', 'left', 'right', 'plus', 'minus', 'su', 'sd'};
 const kPreset = {'F5', 'F6', 'F7', 'F8', 'F9'};
 
