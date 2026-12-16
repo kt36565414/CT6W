@@ -1,0 +1,64 @@
+# Google Play 스토어용 AAB (앱 번들) 만들기 - 직접 실행할 때만 돌아감
+#   Actions -> "Play Store AAB" -> Run workflow
+#   끝나면 그 실행 화면 맨 아래 Artifacts 의 "CMOS_Remote_AAB" 를 받아 압축을 풀고 .aab 를 Play Console 에 올림
+#   앱 고유 이름: com.moacirculation.cmosremote   (기존 APK 용 android.yml 은 그대로)
+#   올릴 때마다 app/pubspec.yaml 의 version 끝 숫자(+39 등)가 앞번보다 커야 함
+name: Play Store AAB
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: 안드로이드 기본 파일 만들기
+        run: flutter create --org com.ct6w --project-name ct6w_remote --platforms android .
+
+      - name: 권한과 아이콘 넣기
+        run: python3 tool/patch_android.py
+
+      - name: Play 스토어용 설정 (앱 고유 이름, SDK 36, 업로드 키)
+        run: python3 tool/patch_play.py
+
+      - name: 업로드 키 넣기
+        env:
+          KS: ${{ secrets.UPLOAD_KEYSTORE_B64 }}
+          PW: ${{ secrets.UPLOAD_KEY_PASSWORD }}
+        run: |
+          if [ -z "$KS" ] || [ -z "$PW" ]; then echo "UPLOAD_KEYSTORE_B64 / UPLOAD_KEY_PASSWORD 비밀값이 없습니다 (Settings > Secrets and variables > Actions)"; exit 1; fi
+          echo "$KS" | base64 -d > android/app/upload-keystore.jks
+          printf 'storePassword=%s\nkeyPassword=%s\nkeyAlias=upload\nstoreFile=upload-keystore.jks\n' "$PW" "$PW" > android/key.properties
+
+      - name: 패키지 받기
+        run: flutter pub get
+
+      - name: AAB 빌드
+        run: flutter build appbundle --release
+
+      - name: 결과 확인
+        run: |
+          ls -la build/app/outputs/bundle/release/
+          cp build/app/outputs/bundle/release/app-release.aab ../CMOS_Remote_${{ github.run_number }}.aab
+
+      - name: AAB 올리기 (Artifacts)
+        uses: actions/upload-artifact@v4
+        with:
+          name: CMOS_Remote_AAB
+          path: CMOS_Remote_${{ github.run_number }}.aab
+          retention-days: 30
